@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Viewport fit=cover is crucial for utilizing the notch area -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Irregular Verbs Ultimate</title>
+    
+    <!-- iOS PWA Configuration -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Verbs Pro">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3389/3389081.png">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        ios: {
+                            bg: '#F2F2F7',
+                            card: '#FFFFFF',
+                            blue: '#007AFF',
+                            separator: '#C6C6C8'
+                        }
+                    }
+                },
+            },
+        }
+    </script>
+
+    <style>
+        /* --- Global iOS Fixes --- */
+        html, body {
+            height: 100%;
+            overflow: hidden; /* we manage scroll in sub-containers */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F2F2F7;
+            /* Prevent rubber-banding on the body itself */
+            overscroll-behavior-y: none;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Prevent auto-zoom on inputs in iOS by enforcing 16px */
+        input, textarea, select { 
+            font-size: 16px !important; 
+        }
+
+        /* Remove tap highlight color */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        /* --- Layout Containers --- */
+        /* The main scrollable area for each view */
+        .scroll-container {
+            height: 100dvh; /* Dynamic viewport height for mobile browsers */
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch; /* Momentum scrolling */
+            padding-top: calc(1rem + env(safe-area-inset-top)); 
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom)); /* Space for bottom nav */
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        /* --- 3D Card Styles (Flashcards) --- */
+        .card-container {
+            perspective: 1000px;
+        }
+
+        .card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            -webkit-transform-style: preserve-3d; 
+        }
+
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden; /* Critical for Safari */
+            /* Fix for 3D rendering glitch on some iOS versions */
+            transform: rotateX(0deg); 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem; 
+            overflow-y: auto;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* --- Feedback Styles (Practice) --- */
+        .correct-ring {
+            box-shadow: 0 0 0 2px #10b981; /* green-500 */
+            background-color: #f0fdf4;
+            border-color: #10b981 !important;
+        }
+        .incorrect-ring {
+            box-shadow: 0 0 0 2px #ef4444; /* red-500 */
+            background-color: #fef2f2;
+            border-color: #ef4444 !important;
+        }
+
+        /* --- Navigation Bar --- */
+        .nav-bar {
+            padding-bottom: env(safe-area-inset-bottom);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            background-color: rgba(255, 255, 255, 0.85);
+            border-top: 0.5px solid rgba(0,0,0,0.2);
+        }
+
+        .nav-item.active {
+            color: #007AFF;
+        }
+        
+        .nav-item.active svg {
+            fill: currentColor; 
+            stroke: currentColor;
+        }
+
+        .nav-item {
+            color: #8E8E93;
+            transition: all 0.2s ease;
+        }
+
+        /* Button press effect */
+        button:active {
+            transform: scale(0.97);
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- VIEW 1: LEARN (FLASHCARDS) -->
+    <div id="view-learn" class="scroll-container w-full">
+        <div class="max-w-md mx-auto flex flex-col h-full min-h-[500px] justify-center">
+            <!-- Header -->
+            <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-indigo-700">Flashcards</h1>
+                <p id="progressText" class="text-gray-500 text-xs font-medium mt-1 uppercase tracking-wide"></p>
+            </div>
+            
+            <!-- Card Container -->
+            <div class="card-container w-full h-96" id="fc-cardContainer">
+                <div class="card shadow-2xl rounded-2xl" id="fc-card">
+                    
+                    <!-- Front -->
+                    <div class="card-face card-front bg-gray-900 text-yellow-300 rounded-2xl shadow-xl border border-gray-700" id="fc-cardFront">
+                        <button id="fc-learnedButtonFront" class="absolute top-4 right-4 bg-yellow-300 text-black py-1.5 px-3 rounded-full text-xs font-bold shadow hover:bg-yellow-400 z-10">
+                            Mark Learned
+                        </button>
+
+                        <div class="w-full text-center mt-2">
+                            <p class="text-xs text-yellow-500 mb-1 uppercase tracking-wider" id="fc-labelInfinitive">Infinitive</p>
+                            <h2 class="text-5xl font-bold tracking-tight" id="fc-verbInfinitive"></h2>
+                            <p class="text-lg text-yellow-400 mt-2 font-medium" id="fc-verbTurkish"></p>
+                        </div>
+                        
+                        <div class="mt-8 text-left w-full px-2 p-4 bg-gray-800/50 rounded-xl" id="fc-exampleInfinitiveContainer">
+                            <p class="text-[10px] text-yellow-600 font-bold uppercase mb-1">Example</p>
+                            <p class="text-sm leading-snug" id="fc-exInfinitive"></p>
+                            <p class="text-sm italic text-yellow-500 opacity-70 mt-1" id="fc-exInfinitiveTr"></p>
+                        </div>
+                        
+                        <p class="text-yellow-600/70 mt-auto text-center text-[10px] uppercase tracking-[0.2em] animate-pulse mb-2">Tap to flip</p>
+                    </div>
+                    
+                    <!-- Back -->
+                    <div class="card-face card-back bg-gray-900 text-yellow-300 rounded-2xl shadow-xl border border-gray-700">
+                        <button id="fc-learnedButtonBack" class="absolute top-4 right-4 bg-yellow-300 text-black py-1.5 px-3 rounded-full text-xs font-bold shadow hover:bg-yellow-400 z-10">
+                            Mark Learned
+                        </button>
+
+                        <div class="w-full text-left px-1 space-y-4 self-start mt-4">
+                            <!-- Past Simple -->
+                            <div class="bg-gray-800/30 p-3 rounded-lg">
+                                <p class="text-[10px] text-yellow-500 mb-1 uppercase tracking-wider">Past Simple</p>
+                                <h3 class="text-2xl font-semibold mb-1" id="fc-verbPastSimple"></h3>
+                                <div class="pl-2 border-l-2 border-yellow-600/50">
+                                    <p class="text-xs opacity-90" id="fc-exPastSimple"></p>
+                                    <p class="text-xs italic text-yellow-500 opacity-60" id="fc-exPastSimpleTr"></p>
+                                </div>
+                            </div>
+                            
+                            <!-- Past Participle -->
+                            <div class="bg-gray-800/30 p-3 rounded-lg">
+                                <p class="text-[10px] text-yellow-500 mb-1 uppercase tracking-wider">Past Participle</p>
+                                <h3 class="text-2xl font-semibold mb-1" id="fc-verbPastParticiple"></h3>
+                                <div class="pl-2 border-l-2 border-yellow-600/50">
+                                    <p class="text-xs opacity-90" id="fc-exPastParticiple"></p>
+                                    <p class="text-xs italic text-yellow-500 opacity-60" id="fc-exPastParticipleTr"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Controls -->
+            <div id="fc-controlsContainer" class="mt-8 flex justify-center gap-3">
+                <button id="fc-prevButton" class="flex-1 bg-white text-gray-700 py-3 px-4 rounded-xl font-bold shadow-sm border border-gray-200 active:bg-gray-50">
+                    Previous
+                </button>
+                <button id="fc-randomButton" class="flex-1 bg-indigo-600 text-white py-3 px-4 rounded-xl font-bold shadow-lg shadow-indigo-200 active:bg-indigo-700">
+                    Random
+                </button>
+                <button id="fc-nextButton" class="flex-1 bg-white text-gray-700 py-3 px-4 rounded-xl font-bold shadow-sm border border-gray-200 active:bg-gray-50">
+                    Next
+                </button>
+            </div>
+
+            <!-- Learned Words List Toggle -->
+            <div class="mt-8 w-full">
+                <details class="group">
+                    <summary class="list-none cursor-pointer text-center text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center justify-center gap-2">
+                        <span>Show Learned Words</span>
+                        <span class="transition-transform group-open:rotate-180">▼</span>
+                    </summary>
+                    <div class="bg-white rounded-xl shadow-sm p-2 max-h-40 overflow-y-auto border border-gray-200">
+                        <ul id="fc-learnedList">
+                            <!-- Learned verbs injected here -->
+                        </ul>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIEW 2: PRACTICE (QUIZ) -->
+    <div id="view-practice" class="scroll-container w-full hidden">
+        <div class="bg-white w-full max-w-md mx-auto p-6 rounded-2xl shadow-sm border border-gray-100 mt-4">
+            <h1 class="text-2xl font-bold text-center text-gray-800 mb-6">
+                Verb Quiz
+            </h1>
+
+            <!-- Score & Progress -->
+            <div class="flex justify-between items-center mb-6 p-3 bg-blue-50 rounded-lg">
+                <div id="qz-score" class="text-lg font-bold text-blue-600">Score: 0</div>
+                <div class="text-xs font-medium text-blue-400" id="qz-progress">Loading...</div>
+            </div>
+
+            <div id="qz-card" class="transition-all duration-300">
+                <!-- Infinitive -->
+                <div class="mb-8">
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 text-center">Convert this Infinitive</label>
+                    <div id="qz-infinitive" class="w-full py-6 bg-white border-2 border-blue-100 rounded-xl text-3xl font-bold text-center text-blue-600 shadow-sm">
+                        Loading...
+                    </div>
+                </div>
+
+                <!-- User Inputs -->
+                <div class="space-y-5 mb-6">
+                    <div>
+                        <label for="qz-simple" class="block text-sm font-medium text-gray-600 mb-1 ml-1">Past Simple</label>
+                        <input type="text" id="qz-simple" 
+                               class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl text-lg transition-all focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none" 
+                               autocomplete="off" 
+                               autocorrect="off" 
+                               autocapitalize="none"
+                               spellcheck="false"
+                               placeholder="Type answer...">
+                    </div>
+                    <div>
+                        <label for="qz-participle" class="block text-sm font-medium text-gray-600 mb-1 ml-1">Past Participle</label>
+                        <input type="text" id="qz-participle" 
+                               class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl text-lg transition-all focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none" 
+                               autocomplete="off" 
+                               autocorrect="off" 
+                               autocapitalize="none"
+                               spellcheck="false"
+                               placeholder="Type answer...">
+                    </div>
+                </div>
+
+                <!-- Feedback -->
+                <div id="qz-feedback" class="text-center min-h-[3.5rem] mb-4 flex items-center justify-center text-sm">
+                    <!-- Feedback messages -->
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-3 gap-3">
+                    <button id="qz-check-btn" class="w-full py-3.5 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-md shadow-blue-200 hover:bg-blue-700">
+                        Check
+                    </button>
+                    <button id="qz-hint-btn" class="w-full py-3.5 bg-yellow-400 text-yellow-900 rounded-xl font-bold text-sm shadow-md shadow-yellow-100 hover:bg-yellow-500">
+                        Hint
+                    </button>
+                    <button id="qz-next-btn" class="w-full py-3.5 bg-gray-200 text-gray-400 rounded-xl font-bold text-sm cursor-not-allowed" disabled>
+                        Next
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="max-w-md mx-auto mt-6 text-center px-6">
+            <p class="text-xs text-gray-400 leading-relaxed">
+                Tip: Correct answers grant 10 points. Using a hint costs 5 points.
+            </p>
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="nav-bar fixed bottom-0 w-full z-50">
+        <div class="flex justify-around items-center h-16 max-w-md mx-auto">
+            <button class="nav-item active flex flex-col items-center justify-center w-full h-full" onclick="switchTab('learn')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mb-1">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                </svg>
+                <span class="text-[10px] font-semibold tracking-wide">Cards</span>
+            </button>
+            
+            <button class="nav-item flex flex-col items-center justify-center w-full h-full" onclick="switchTab('practice')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mb-1">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                </svg>
+                <span class="text-[10px] font-semibold tracking-wide">Practice</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // --- MASTER DATA ---
+        const irregularVerbs = [
+            { infinitive: "be", pastSimple: "was/were", pastParticiple: "been", turkish: "olmak", exInfinitive: "I want to be a doctor.", exInfinitiveTr: "Doktor olmak istiyorum.", exPastSimple: "She was sick yesterday.", exPastSimpleTr: "Dün hastaydı.", exPastParticiple: "Have you ever been to Turkey?", exPastParticipleTr: "Hiç Türkiye'de bulundun mu?" },
+            { infinitive: "beat", pastSimple: "beat", pastParticiple: "beaten", turkish: "yenmek, dövmek", exInfinitive: "He tries to beat his record.", exInfinitiveTr: "Rekorunu kırmaya çalışıyor.", exPastSimple: "Our team beat theirs.", exPastSimpleTr: "Bizim takım onlarkini yendi.", exPastParticiple: "The rug was beaten to remove dust.", exPastParticipleTr: "Tozu çıkarmak için halı dövüldü." },
+            { infinitive: "become", pastSimple: "became", pastParticiple: "become", turkish: "olmak, dönüşmek", exInfinitive: "He wants to become a pilot.", exInfinitiveTr: "Pilot olmak istiyor.", exPastSimple: "The caterpillar became a butterfly.", exPastSimpleTr: "Tırtıl kelebeğe dönüştü.", exPastParticiple: "She has become a famous writer.", exPastParticipleTr: "Ünlü bir yazar oldu." },
+            { infinitive: "begin", pastSimple: "began", pastParticiple: "begun", turkish: "başlamak", exInfinitive: "When will the meeting begin?", exInfinitiveTr: "Toplantı ne zaman başlayacak?", exPastSimple: "It began to rain.", exPastSimpleTr: "Yağmur yağmaya başladı.", exPastParticiple: "He has begun a new project.", exPastParticipleTr: "Yeni bir projeye başladı." },
+            { infinitive: "bend", pastSimple: "bent", pastParticiple: "bent", turkish: "eğmek, bükmek", exInfinitive: "Can you bend this wire?", exInfinitiveTr: "Bu teli bükebilir misin?", exPastSimple: "He bent down to pick it up.", exPastSimpleTr: "Onu almak için eğildi.", exPastParticiple: "The spoon is bent.", exPastParticipleTr: "Kaşık eğilmiş." },
+            { infinitive: "bet", pastSimple: "bet", pastParticiple: "bet", turkish: "bahse girmek", exInfinitive: "I want to bet on this horse.", exInfinitiveTr: "Bu ata bahis oynamak istiyorum.", exPastSimple: "He bet $10 on the game.", exPastSimpleTr: "Oyun için 10 dolar bahse girdi.", exPastParticiple: "I've never bet on a horse.", exPastParticipleTr: "Hiç ata bahse girmedim." },
+            { infinitive: "bite", pastSimple: "bit", pastParticiple: "bitten", turkish: "ısırmak", exInfinitive: "Your dog doesn't bite, does it?", exInfinitiveTr: "Köpeğin ısırmaz, değil mi?", exPastSimple: "The mosquito bit me.", exPastSimpleTr: "Sivrisinek beni ısırdı.", exPastParticiple: "He was bitten by a snake.", exPastParticipleTr: "Bir yılan tarafından ısırıldı." },
+            { infinitive: "blow", pastSimple: "blew", pastParticiple: "blown", turkish: "esmek, üflemek", exInfinitive: "Blow on the soup to cool it.", exInfinitiveTr: "Soğuması için çorbaya üfle.", exPastSimple: "The wind blew the leaves away.", exPastSimpleTr: "Rüzgar yaprakları uçurdu.", exPastParticiple: "The storm has blown the roof off.", exPastParticipleTr: "Fırtına çatıyı uçurdu." },
+            { infinitive: "break", pastSimple: "broke", pastParticiple: "broken", turkish: "kırmak", exInfinitive: "Be careful not to break the glass.", exInfinitiveTr: "Bardağı kırmamaya dikkat et.", exPastSimple: "She broke her leg.", exPastSimpleTr: "Bacağını kırdı.", exPastParticiple: "The window is broken.", exPastParticipleTr: "Pencere kırık." },
+            { infinitive: "bring", pastSimple: "brought", pastParticiple: "brought", turkish: "getirmek", exInfinitive: "Did you bring your umbrella?", exInfinitiveTr: "Şemsiyeni getirdin mi?", exPastSimple: "He brought me flowers.", exPastSimpleTr: "Bana çiçek getirdi.", exPastParticiple: "She has brought her friend.", exPastParticipleTr: "Arkadaşını getirdi." },
+            { infinitive: "broadcast", pastSimple: "broadcast", pastParticiple: "broadcast", turkish: "yayın yapmak", exInfinitive: "They will broadcast the match live.", exInfinitiveTr: "Maçı canlı yayınlayacaklar.", exPastSimple: "The news was broadcast yesterday.", exPastSimpleTr: "Haberler dün yayınlandı.", exPastParticiple: "The concert has already been broadcast.", exPastParticipleTr: "Konser zaten yayınlandı." },
+            { infinitive: "build", pastSimple: "built", pastParticiple: "built", turkish: "inşa etmek", exInfinitive: "They plan to build a new bridge.", exInfinitiveTr: "Yeni bir köprü inşa etmeyi planlıyorlar.", exPastSimple: "He built his own house.", exPastSimpleTr: "Kendi evini inşa etti.", exPastParticiple: "This castle was built in 1600.", exPastParticipleTr: "Bu kale 1600 yılında inşa edildi." },
+            { infinitive: "burst", pastSimple: "burst", pastParticiple: "burst", turkish: "patlamak", exInfinitive: "The balloon is about to burst.", exInfinitiveTr: "Balon patlamak üzere.", exPastSimple: "She burst into tears.", exPastSimpleTr: "Gözyaşlarına boğuldu (patladı).", exPastParticiple: "A water pipe has burst.", exPastParticipleTr: "Bir su borusu patladı." },
+            { infinitive: "buy", pastSimple: "bought", pastParticiple: "bought", turkish: "satın almak", exInfinitive: "I need to buy some milk.", exInfinitiveTr: "Biraz süt almam lazım.", exPastSimple: "He bought a new car.", exPastSimpleTr: "Yeni bir araba aldı.", exPastParticiple: "Have you bought the tickets?", exPastParticipleTr: "Biletleri aldın mı?" },
+            { infinitive: "catch", pastSimple: "caught", pastParticiple: "caught", turkish: "yakalamak", exInfinitive: "Throw the ball and I'll catch it.", exInfinitiveTr: "Topu at, yakalayacağım.", exPastSimple: "The police caught the thief.", exPastSimpleTr: "Polis hırsızı yakaladı.", exPastParticiple: "He was caught cheating.", exPastParticipleTr: "Kopya çekerken yakalandı." },
+            { infinitive: "choose", pastSimple: "chose", pastParticiple: "chosen", turkish: "seçmek", exInfinitive: "You must choose a color.", exInfinitiveTr: "Bir renk seçmelisin.", exPastSimple: "She chose the blue dress.", exPastSimpleTr: "Mavi elbiseyi seçti.", exPastParticiple: "He was chosen as team captain.", exPastParticipleTr: "Takım kaptanı olarak seçildi." },
+            { infinitive: "come", pastSimple: "came", pastParticiple: "come", turkish: "gelmek", exInfinitive: "Can you come to my party?", exInfinitiveTr: "Partime gelebilir misin?", exPastSimple: "He came home late.", exPastSimpleTr: "Eve geç geldi.", exPastParticiple: "The train has not come yet.", exPastParticipleTr: "Tren henüz gelmedi." },
+            { infinitive: "cost", pastSimple: "cost", pastParticiple: "cost", turkish: "mal olmak, fiyatı olmak", exInfinitive: "How much does this cost?", exInfinitiveTr: "Bunun fiyatı ne kadar?", exPastSimple: "It cost me $50.", exPastSimpleTr: "Bana 50 dolara mal oldu.", exPastParticiple: "This mistake has cost us dearly.", exPastParticipleTr: "Bu hata bize pahalıya mal oldu." },
+            { infinitive: "cut", pastSimple: "cut", pastParticiple: "cut", turkish: "kesmek", exInfinitive: "Be careful when you cut the bread.", exInfinitiveTr: "Ekmeği keserken dikkatli ol.", exPastSimple: "He cut his finger.", exPastSimpleTr: "Parmağını kesti.", exPastParticiple: "I have cut the grass.", exPastParticipleTr: "Çimleri kestim." },
+            { infinitive: "deal", pastSimple: "dealt", pastParticiple: "dealt", turkish: "uğraşmak, ilgilenmek", exInfinitive: "I can't deal with this problem.", exInfinitiveTr: "Bu sorunla başa çıkamıyorum.", exPastSimple: "She dealt with the customer.", exPastSimpleTr: "Müşteriyle ilgilendi.", exPastParticiple: "The cards have been dealt.", exPastParticipleTr: "Kartlar dağıtıldı." },
+            { infinitive: "dig", pastSimple: "dug", pastParticiple: "dug", turkish: "kazmak", exInfinitive: "The dog loves to dig holes.", exInfinitiveTr: "Köpek çukur kazmayı sever.", exPastSimple: "They dug for treasure.", exPastSimpleTr: "Hazine aramak için kazdılar.", exPastParticiple: "A deep pit was dug.", exPastParticipleTr: "Derin bir çukur kazıldı." },
+            { infinitive: "do", pastSimple: "did", pastParticiple: "done", turkish: "yapmak", exInfinitive: "I have to do my homework.", exInfinitiveTr: "Ödevimi yapmak zorundayım.", exPastSimple: "He did a great job.", exPastSimpleTr: "Harika bir iş yaptı.", exPastParticiple: "What have you done?", exPastParticipleTr: "Ne yaptın?" },
+            { infinitive: "draw", pastSimple: "drew", pastParticiple: "drawn", turkish: "çizmek", exInfinitive: "Can you draw a house?", exInfinitiveTr: "Bir ev çizebilir misin?", exPastSimple: "She drew a beautiful picture.", exPastSimpleTr: "Güzel bir resim çizdi.", exPastParticiple: "The curtains were drawn.", exPastParticipleTr: "Perdeler çekilmişti." },
+            { infinitive: "drink", pastSimple: "drank", pastParticiple: "drunk", turkish: "içmek", exInfinitive: "Do you want to drink something?", exInfinitiveTr: "Bir şey içmek ister misin?", exPastSimple: "He drank all the milk.", exPastSimpleTr: "Bütün sütü içti.", exPastParticiple: "She has drunk too much coffee.", exPastParticipleTr: "Çok fazla kahve içti." },
+            { infinitive: "drive", pastSimple: "drove", pastParticiple: "driven", turkish: "sürmek (araç)", exInfinitive: "I am learning to drive.", exInfinitiveTr: "Araba sürmeyi öğreniyorum.", exPastSimple: "She drove me to the airport.", exPastSimpleTr: "Beni havaalanına bıraktı.", exPastParticiple: "I've never driven a truck.", exPastParticipleTr: "Hiç kamyon sürmedim." },
+            { infinitive: "eat", pastSimple: "ate", pastParticiple: "eaten", turkish: "yemek yemek", exInfinitive: "What time do you eat lunch?", exInfinitiveTr: "Öğle yemeğini saat kaçta yersin?", exPastSimple: "We ate at a nice restaurant.", exPastSimpleTr: "Güzel bir restoranda yedik.", exPastParticiple: "Have you eaten breakfast?", exPastParticipleTr: "Kahvaltı yaptın mı?" },
+            { infinitive: "fall", pastSimple: "fell", pastParticiple: "fallen", turkish: "düşmek", exInfinitive: "Be careful not to fall.", exInfinitiveTr: "Düşmemeye dikkat et.", exPastSimple: "The book fell off the table.", exPastSimpleTr: "Kitap masadan düştü.", exPastParticiple: "The leaves have fallen from the trees.", exPastParticipleTr: "Yapraklar ağaçlardan döküldü." },
+            { infinitive: "feed", pastSimple: "fed", pastParticiple: "fed", turkish: "beslemek", exInfinitive: "Did you feed the cat?", exInfinitiveTr: "Kediyi besledin mi?", exPastSimple: "I fed the baby an hour ago.", exPastSimpleTr: "Bebeği bir saat önce besledim.", exPastParticiple: "The animals are fed twice a day.", exPastParticipleTr: "Hayvanlar günde iki kez beslenir." },
+            { infinitive: "feel", pastSimple: "felt", pastParticiple: "felt", turkish: "hissetmek", exInfinitive: "How do you feel today?", exInfinitiveTr: "Bugün nasıl hissediyorsun?", exPastSimple: "He felt sad.", exPastSimpleTr: "Üzgün hissetti.", exPastParticiple: "I've never felt so happy.", exPastParticipleTr: "Hiç bu kadar mutlu hissetmemiştim." },
+            { infinitive: "fight", pastSimple: "fought", pastParticiple: "fought", turkish: "dövüşmek, kavga etmek", exInfinitive: "I don't want to fight with you.", exInfinitiveTr: "Seninle kavga etmek istemiyorum.", exPastSimple: "The soldiers fought bravely.", exPastSimpleTr: "Askerler cesurca savaştı.", exPastParticiple: "They have fought for their rights.", exPastParticipleTr: "Hakları için savaştılar." },
+            { infinitive: "find", pastSimple: "found", pastParticiple: "found", turkish: "bulmak", exInfinitive: "I can't find my keys.", exInfinitiveTr: "Anahtarlarımı bulamıyorum.", exPastSimple: "She found her lost dog.", exPastSimpleTr: "Kayıp köpeğini buldu.", exPastParticiple: "Have you found your wallet?", exPastParticipleTr: "Cüzdanını buldun mu?" },
+            { infinitive: "fly", pastSimple: "flew", pastParticiple: "flown", turkish: "uçmak", exInfinitive: "Birds can fly.", exInfinitiveTr: "Kuşlar uçabilir.", exPastSimple: "We flew to Istanbul.", exPastSimpleTr: "İstanbul'a uçtuk.", exPastParticiple: "He has flown a plane before.", exPastParticipleTr: "Daha önce uçak kullanmış." },
+            { infinitive: "forget", pastSimple: "forgot", pastParticiple: "forgotten", turkish: "unutmak", exInfinitive: "Don't forget to call me.", exInfinitiveTr: "Beni aramayı unutma.", exPastSimple: "I forgot his name.", exPastSimpleTr: "Onun adını unuttum.", exPastParticiple: "She has forgotten her password.", exPastParticipleTr: "Şifresini unutmuş." },
+            { infinitive: "forgive", pastSimple: "forgave", pastParticiple: "forgiven", turkish: "affetmek", exInfinitive: "It's hard to forgive.", exInfinitiveTr: "Affetmek zordur.", exPastSimple: "She forgave him for lying.", exPastSimpleTr: "Yalan söylediği için onu affetti.", exPastParticiple: "He has not been forgiven.", exPastParticipleTr: "O affedilmedi." },
+            { infinitive: "freeze", pastSimple: "froze", pastParticiple: "frozen", turkish: "donmak", exInfinitive: "The water will freeze at 0°C.", exInfinitiveTr: "Su 0°C'de donar.", exPastSimple: "I froze with fear.", exPastSimpleTr: "Korkudan dondum.", exPastParticiple: "The food is frozen.", exPastParticipleTr: "Yiyecek donmuş." },
+            { infinitive: "get", pastSimple: "got", pastParticiple: "gotten/got", turkish: "almak, elde etmek", exInfinitive: "I need to get some sleep.", exInfinitiveTr: "Biraz uyku almam lazım.", exPastSimple: "He got a new job.", exPastSimpleTr: "Yeni bir iş buldu (aldı).", exPastParticiple: "Have you gotten the mail?", exPastParticipleTr: "Postayı aldın mı?" },
+            { infinitive: "give", pastSimple: "gave", pastParticiple: "given", turkish: "vermek", exInfinitive: "Can you give me the book?", exInfinitiveTr: "Bana kitabı verebilir misin?", exPastSimple: "He gave her a gift.", exPastSimpleTr: "Ona bir hediye verdi.", exPastParticiple: "I was given this watch by my grandfather.", exPastParticipleTr: "Bu saat bana büyükbabam tarafından verildi." },
+            { infinitive: "go", pastSimple: "went", pastParticiple: "gone", turkish: "gitmek", exInfinitive: "I want to go home.", exInfinitiveTr: "Eve gitmek istiyorum.", exPastSimple: "They went to the park.", exPastSimpleTr: "Parka gittiler.", exPastParticiple: "Where has he gone?", exPastParticipleTr: "Nereye gitti?" },
+            { infinitive: "grow", pastSimple: "grew", pastParticiple: "grown", turkish: "büyümek, yetiştirmek", exInfinitive: "Tomatoes grow in summer.", exInfinitiveTr: "Domates yazın büyür.", exPastSimple: "He grew a beard.", exPastSimpleTr: "Sakal bıraktı (büyüttü).", exPastParticiple: "The children have grown so much.", exPastParticipleTr: "Çocuklar çok büyümüş." },
+            { infinitive: "hang", pastSimple: "hung", pastParticiple: "hung", turkish: "asmak", exInfinitive: "Please hang your coat.", exInfinitiveTr: "Lütfen montunu as.", exPastSimple: "She hung the picture on the wall.", exPastSimpleTr: "Resmi duvara astı.", exPastParticiple: "The clothes are hung out to dry.", exPastParticipleTr: "Giysiler kuruması için asıldı." },
+            { infinitive: "have", pastSimple: "had", pastParticiple: "had", turkish: "sahip olmak", exInfinitive: "I have a car.", exInfinitiveTr: "Bir arabam var.", exPastSimple: "He had a cold last week.", exPastSimpleTr: "Geçen hafta soğuk algınlığı vardı.", exPastParticiple: "I have had enough.", exPastParticipleTr: "Yeterince aldım (Yeter)." },
+            { infinitive: "hear", pastSimple: "heard", pastParticiple: "heard", turkish: "duymak", exInfinitive: "Can you hear the music?", exInfinitiveTr: "Müziği duyabiliyor musun?", exPastSimple: "I heard a noise.", exPastSimpleTr: "Bir ses duydum.", exPastParticiple: "Have you heard the news?", exPastParticipleTr: "Haberleri duydun mu?" },
+            { infinitive: "hide", pastSimple: "hid", pastParticiple: "hidden", turkish: "saklamak, saklanmak", exInfinitive: "Where did you hide it?", exInfinitiveTr: "Onu nereye sakladın?", exPastSimple: "The cat hid under the bed.", exPastSimpleTr: "Kedi yatağın altına saklandı.", exPastParticiple: "The treasure was hidden.", exPastParticipleTr: "Hazine saklanmıştı." },
+            { infinitive: "hit", pastSimple: "hit", pastParticiple: "hit", turkish: "vurmak, çarpmak", exInfinitive: "Don't hit your brother.", exInfinitiveTr: "Kardeşine vurma.", exPastSimple: "The ball hit the window.", exPastSimpleTr: "Top pencereye çarptı.", exPastParticiple: "The town was hit by a storm.", exPastParticipleTr: "Kasaba fırtınadan etkilendi (vuruldu)." },
+            { infinitive: "hold", pastSimple: "held", pastParticiple: "held", turkish: "tutmak", exInfinitive: "Can you hold my bag?", exInfinitiveTr: "Çantamı tutabilir misin?", exPastSimple: "She held the baby in her arms.", exPastSimpleTr: "Bebeği kollarında tuttu.", exPastParticiple: "The meeting will be held tomorrow.", exPastParticipleTr: "Toplantı yarın yapılacak (tutulacak)." },
+            { infinitive: "hurt", pastSimple: "hurt", pastParticiple: "hurt", turkish: "incitmek, acımak", exInfinitive: "Did you hurt yourself?", exInfinitiveTr: "Kendini incittin mi?", exPastSimple: "My back hurts.", exPastSimpleTr: "Sırtım acıyor.", exPastParticiple: "He was hurt in the accident.", exPastParticipleTr: "Kazada yaralandı (incindi)." },
+            { infinitive: "keep", pastSimple: "kept", pastParticiple: "kept", turkish: "tutmak, saklamak, sürdürmek", exInfinitive: "Keep the change.", exInfinitiveTr: "Üstü kalsın (Değişimi tut).", exPastSimple: "I kept my promise.", exPastSimpleTr: "Sözümü tuttum.", exPastParticiple: "The food is kept in the fridge.", exPastParticipleTr: "Yiyecekler buzdolabında saklanır." },
+            { infinitive: "know", pastSimple: "knew", pastParticiple: "known", turkish: "bilmek, tanımak", exInfinitive: "I don't know the answer.", exInfinitiveTr: "Cevabı bilmiyorum.", exPastSimple: "I knew he was lying.", exPastSimpleTr: "Yalan söylediğini biliyordum.", exPastParticiple: "He is known for his honesty.", exPastParticipleTr: "Dürüstlüğüyle tanınır." },
+            { infinitive: "lay", pastSimple: "laid", pastParticiple: "laid", turkish: "koymak, sermek", exInfinitive: "Lay the book on the table.", exInfinitiveTr: "Kitabı masaya koy.", exPastSimple: "The chicken laid an egg.", exPastSimpleTr: "Tavuk yumurtladı (yumurta koydu).", exPastParticiple: "The table was laid for dinner.", exPastParticipleTr: "Masa akşam yemeği için kuruldu (serildi)." },
+            { infinitive: "lead", pastSimple: "led", pastParticiple: "led", turkish: "yol göstermek, önderlik etmek", exInfinitive: "This path will lead you to the lake.", exInfinitiveTr: "Bu yol sizi göle götürecek.", exPastSimple: "He led his team to victory.", exPastSimpleTr: "Takımını zafere taşıdı.", exPastParticiple: "She has led a difficult life.", exPastParticipleTr: "Zor bir hayat sürdü." },
+            { infinitive: "leave", pastSimple: "left", pastParticiple: "left", turkish: "ayrılmak, bırakmak", exInfinitive: "What time does the train leave?", exInfinitiveTr: "Tren saat kaçta kalkıyor?", exPastSimple: "He left his keys at home.", exPastSimpleTr: "Anahtarlarını evde bıraktı.", exPastParticiple: "She has left the company.", exPastParticipleTr: "Şirketten ayrıldı." },
+            { infinitive: "lend", pastSimple: "lent", pastParticiple: "lent", turkish: "ödünç vermek", exInfinitive: "Can you lend me your pen?", exInfinitiveTr: "Bana kalemini ödünç verebilir misin?", exPastSimple: "I lent him my car.", exPastSimpleTr: "Ona arabamı ödünç verdim.", exPastParticiple: "The money was lent by the bank.", exPastParticipleTr: "Para banka tarafından ödünç verildi." },
+            { infinitive: "let", pastSimple: "let", pastParticiple: "let", turkish: "izin vermek", exInfinitive: "Let me help you.", exInfinitiveTr: "Sana yardım etmeme izin ver.", exPastSimple: "My parents let me go to the party.", exPastSimpleTr: "Ailem partiye gitmeme izin verdi.", exPastParticiple: "He was let go from his job.", exPastParticipleTr: "İşten çıkarıldı (gitmesine izin verildi)." },
+            { infinitive: "lie", pastSimple: "lay", pastParticiple: "lain", turkish: "uzanmak", exInfinitive: "I want to lie on the beach.", exInfinitiveTr: "Kumsalda uzanmak istiyorum.", exPastSimple: "The cat lay in the sun.", exPastSimpleTr: "Kedi güneşte uzandı.", exPastParticiple: "He has lain in bed all day.", exPastParticipleTr: "Bütün gün yatakta yattı." },
+            { infinitive: "light", pastSimple: "lit", pastParticiple: "lit", turkish: "yakmak (ışık, ateş)", exInfinitive: "Please light the candle.", exInfinitiveTr: "Lütfen mumu yak.", exPastSimple: "He lit a fire.", exPastSimpleTr: "Ateş yaktı.", exPastParticiple: "The room was lit by a lamp.", exPastParticipleTr: "Oda bir lamba ile aydınlatılmıştı." },
+            { infinitive: "lose", pastSimple: "lost", pastParticiple: "lost", turkish: "kaybetmek", exInfinitive: "Don't lose your ticket.", exInfinitiveTr: "Biletini kaybetme.", exPastSimple: "I lost my phone.", exPastSimpleTr: "Telefonumu kaybettim.", exPastParticiple: "We have lost the game.", exPastParticipleTr: "Oyunu kaybettik." },
+            { infinitive: "make", pastSimple: "made", pastParticiple: "made", turkish: "yapmak, üretmek", exInfinitive: "I'll make some coffee.", exInfinitiveTr: "Biraz kahve yapacağım.", exPastSimple: "She made a cake.", exPastSimpleTr: "Kek yaptı.", exPastParticiple: "This was made in Turkey.", exPastParticipleTr: "Bu Türkiye'de yapıldı." },
+            { infinitive: "mean", pastSimple: "meant", pastParticiple: "meant", turkish: "anlamına gelmek, kastetmek", exInfinitive: "What does this word mean?", exInfinitiveTr: "Bu kelime ne anlama geliyor?", exPastSimple: "I didn't mean to hurt you.", exPastSimpleTr: "Seni incitmek istemedim (onu kastetmedim).", exPastParticiple: "This gift was meant for you.", exPastParticipleTr: "Bu hediye senin içindi." },
+            { infinitive: "meet", pastSimple: "met", pastParticiple: "met", turkish: "buluşmak, tanışmak", exInfinitive: "Nice to meet you.", exInfinitiveTr: "Tanıştığımıza memnun oldum.", exPastSimple: "We met at the station.", exPastSimpleTr: "İstasyonda buluştuk.", exPastParticiple: "Have we met before?", exPastParticipleTr: "Daha önce tanışmış mıydık?" },
+            { infinitive: "pay", pastSimple: "paid", pastParticiple: "paid", turkish: "ödemek", exInfinitive: "I have to pay the bill.", exInfinitiveTr: "Faturayı ödemek zorundayım.", exPastSimple: "He paid for dinner.", exPastSimpleTr: "Akşam yemeğini o ödedi.", exPastParticiple: "Have you been paid yet?", exPastParticipleTr: "Ödemen yapıldı mı?" },
+            { infinitive: "put", pastSimple: "put", pastParticiple: "put", turkish: "koymak", exInfinitive: "Put the book on the shelf.", exInfinitiveTr: "Kitabı rafa koy.", exPastSimple: "She put sugar in her tea.", exPastSimpleTr: "Çayına şeker koydu.", exPastParticiple: "I have put the keys on the table.", exPastParticipleTr: "Anahtarları masanın üzerine koydum." },
+            { infinitive: "read", pastSimple: "read [red]", pastParticiple: "read [red]", turkish: "okumak", exInfinitive: "I like to read books.", exInfinitiveTr: "Kitap okumayı severim.", exPastSimple: "I read this book yesterday.", exPastSimpleTr: "Bu kitabı dün okudum.", exPastParticiple: "I have read this article.", exPastParticipleTr: "Bu makaleyi okudum." },
+            { infinitive: "ride", pastSimple: "rode", pastParticiple: "ridden", turkish: "binmek (bisiklet, at)", exInfinitive: "Can you ride a bike?", exInfinitiveTr: "Bisiklete binebilir misin?", exPastSimple: "He rode his horse to the town.", exPastSimpleTr: "Atıyla kasabaya gitti.", exPastParticiple: "I've never ridden a motorcycle.", exPastParticipleTr: "Hiç motosiklete binmedim." },
+            { infinitive: "ring", pastSimple: "rang", pastParticiple: "rung", turkish: "çalmak (zil, telefon)", exInfinitive: "The phone is ringing.", exInfinitiveTr: "Telefon çalıyor.", exPastSimple: "The doorbell rang.", exPastSimpleTr: "Kapı zili çaldı.", exPastParticiple: "Has the bell rung yet?", exPastParticipleTr: "Zil çaldı mı?" },
+            { infinitive: "rise", pastSimple: "rose", pastParticiple: "risen", turkish: "yükselmek, doğmak (güneş)", exInfinitive: "The sun will rise at 6 AM.", exInfinitiveTr: "Güneş sabah 6'da doğacak.", exPastSimple: "The dough rose quickly.", exPastSimpleTr: "Hamur çabucak kabardı (yükseldi).", exPastParticiple: "Prices have risen.", exPastParticipleTr: "Fiyatlar yükseldi." },
+            { infinitive: "run", pastSimple: "ran", pastParticiple: "run", turkish: "koşmak", exInfinitive: "I run every morning.", exInfinitiveTr: "Her sabah koşarım.", exPastSimple: "He ran a marathon.", exPastSimpleTr: "Maraton koştu.", exPastParticiple: "She has run into some problems.", exPastParticipleTr: "Bazı sorunlarla karşılaştı." },
+            { infinitive: "say", pastSimple: "said", pastParticiple: "said", turkish: "demek, söylemek", exInfinitive: "What did you say?", exInfinitiveTr: "Ne dedin?", exPastSimple: "He said goodbye.", exPastSimpleTr: "Hoşçakal dedi.", exPastParticiple: "It is said that he is very rich.", exPastParticipleTr: "Onun çok zengin olduğu söylenir." },
+            { infinitive: "see", pastSimple: "saw", pastParticiple: "seen", turkish: "görmek", exInfinitive: "I can't see anything.", exInfinitiveTr: "Hiçbir şey göremiyorum.", exPastSimple: "I saw a bird.", exPastSimpleTr: "Bir kuş gördüm.", exPastParticiple: "Have you seen this movie?", exPastParticipleTr: "Bu filmi gördün mü?" },
+            { infinitive: "sell", pastSimple: "sold", pastParticiple: "sold", turkish: "satmak", exInfinitive: "He wants to sell his car.", exInfinitiveTr: "Arabasını satmak istiyor.", exPastSimple: "She sold her house.", exPastSimpleTr: "Evini sattı.", exPastParticiple: "The tickets are all sold.", exPastParticipleTr: "Biletlerin tümü satıldı." },
+            { infinitive: "send", pastSimple: "sent", pastParticiple: "sent", turkish: "göndermek", exInfinitive: "I need to send an email.", exInfinitiveTr: "Bir e-posta göndermem gerekiyor.", exPastSimple: "He sent me a letter.", exPastSimpleTr: "Bana bir mektup gönderdi.", exPastParticiple: "The package has been sent.", exPastParticipleTr: "Paket gönderildi." },
+            { infinitive: "set", pastSimple: "set", pastParticiple: "set", turkish: "kurmak, ayarlamak", exInfinitive: "Please set the table.", exInfinitiveTr: "Lütfen masayı kur.", exPastSimple: "He set a new record.", exPastSimpleTr: "Yeni bir rekor kırdı (belirledi).", exPastParticiple: "The rules have been set.", exPastParticipleTr: "Kurallar belirlendi." },
+            { infinitive: "shake", pastSimple: "shook", pastParticiple: "shaken", turkish: "sallamak, sarsmak", exInfinitive: "Shake the bottle before use.", exInfinitiveTr: "Kullanmadan önce şişeyi çalkalayın.", exPastSimple: "He shook his head.", exPastSimpleTr: "Başını salladı (hayır anlamında).", exPastParticiple: "She was shaken by the news.", exPastParticipleTr: "Haberler onu sarstı." },
+            { infinitive: "shine", pastSimple: "shone", pastParticiple: "shone", turkish: "parlamak", exInfinitive: "The sun is shining.", exInfinitiveTr: "Güneş parlıyor.", exPastSimple: "Her eyes shone with excitement.", exPastSimpleTr: "Gözleri heyecanla parladı.", exPastParticiple: "He has shone his shoes.", exPastParticipleTr: "Ayakkabılarını parlattı." },
+            { infinitive: "shoot", pastSimple: "shot", pastParticiple: "shot", turkish: "vurmak (silahla), ateş etmek", exInfinitive: "Don't shoot!", exInfinitiveTr: "Ateş etme!", exPastSimple: "He shot an arrow.", exPastSimpleTr: "Bir ok attı (vurdu).", exPastParticiple: "The film was shot in Italy.", exPastParticipleTr: "Film İtalya'da çekildi." },
+            { infinitive: "show", pastSimple: "showed", pastParticiple: "shown/showed", turkish: "göstermek", exInfinitive: "Show me your hands.", exInfinitiveTr: "Bana ellerini göster.", exPastSimple: "She showed me her photos.", exPastSimpleTr: "Bana fotoğraflarını gösterdi.", exPastParticiple: "He has shown great improvement.", exPastParticipleTr: "Büyük gelişme gösterdi." },
+            { infinitive: "shut", pastSimple: "shut", pastParticiple: "shut", turkish: "kapatmak", exInfinitive: "Please shut the door.", exInfinitiveTr: "Lütfen kapıyı kapat.", exPastSimple: "He shut his eyes.", exPastSimpleTr: "Gözlerini kapattı.", exPastParticiple: "The shop is shut.", exPastParticipleTr: "Dükkan kapalı." },
+            { infinitive: "sing", pastSimple: "sang", pastParticiple: "sung", turkish: "şarkı söylemek", exInfinitive: "She likes to sing.", exInfinitiveTr: "Şarkı söylemeyi sever.", exPastSimple: "He sang a beautiful song.", exPastSimpleTr: "Güzel bir şarkı söyledi.", exPastParticiple: "This song is often sung at Christmas.", exPastParticipleTr: "Bu şarkı Noel'de sıkça söylenir." },
+            { infinitive: "sink", pastSimple: "sank", pastParticiple: "sunk", turkish: "batmak", exInfinitive: "The boat might sink.", exInfinitiveTr: "Tekne batabilir.", exPastSimple: "The Titanic sank in 1912.", exPastSimpleTr: "Titanik 1912'de battı.", exPastParticiple: "The ship has sunk.", exPastParticipleTr: "Gemi battı." },
+            { infinitive: "sit", pastSimple: "sat", pastParticiple: "sat", turkish: "oturmak", exInfinitive: "Please sit down.", exInfinitiveTr: "Lütfen oturun.", exPastSimple: "The cat sat on the mat.", exPastSimpleTr: "Kedi minderin üzerine oturdu.", exPastParticiple: "He has sat there all day.", exPastParticipleTr: "Bütün gün orada oturdu." },
+            { infinitive: "sleep", pastSimple: "slept", pastParticiple: "slept", turkish: "uyumak", exInfinitive: "I need to sleep.", exInfinitiveTr: "Uyumam lazım.", exPastSimple: "The baby slept for 10 hours.", exPastSimpleTr: "Bebek 10 saat uyudu.", exPastParticiple: "I haven't slept well.", exPastParticipleTr: "İyi uyuyamadım." },
+            { infinitive: "speak", pastSimple: "spoke", pastParticiple: "spoken", turkish: "konuşmak", exInfinitive: "Do you speak English?", exInfinitiveTr: "İngilizce konuşur musun?", exPastSimple: "She spoke to the manager.", exPastSimpleTr: "Müdürle konuştu.", exPastParticiple: "I have spoken to him.", exPastParticipleTr: "Onunla konuştum." },
+            { infinitive: "spend", pastSimple: "spent", pastParticiple: "spent", turkish: "harcamak (para, zaman)", exInfinitive: "How do you spend your free time?", exInfinitiveTr: "Boş zamanını nasıl harcarsın?", exPastSimple: "He spent a lot of money.", exPastSimpleTr: "Çok para harcadı.", exPastParticiple: "All the money has been spent.", exPastParticipleTr: "Tüm para harcandı." },
+            { infinitive: "stand", pastSimple: "stood", pastParticiple: "stood", turkish: "ayakta durmak", exInfinitive: "Don't just stand there, do something!", exInfinitiveTr: "Orada öylece durma, bir şey yap!", exPastSimple: "He stood at the window.", exPastSimpleTr: "Pencerede durdu.", exPastParticiple: "The house has stood here for 100 years.", exPastParticipleTr: "Ev 100 yıldır burada duruyor." },
+            { infinitive: "steal", pastSimple: "stole", pastParticiple: "stolen", turkish: "çalmak, hırsızlık yapmak", exInfinitive: "It is wrong to steal.", exInfinitiveTr: "Çalmak yanlıştır.", exPastSimple: "Someone stole my bike.", exPastSimpleTr: "Biri bisikletimi çaldı.", exPastParticiple: "My wallet has been stolen.", exPastParticipleTr: "Cüzdanım çalındı." },
+            { infinitive: "stick", pastSimple: "stuck", pastParticiple: "stuck", turkish: "yapışmak, saplanmak", exInfinitive: "Stick the poster on the wall.", exInfinitiveTr: "Posteri duvara yapıştır.", exPastSimple: "The key stuck in the lock.", exPastSimpleTr: "Anahtar kilitte sıkıştı (saplandı).", exPastParticiple: "I am stuck in traffic.", exPastParticipleTr: "Trafikte sıkıştım." },
+            { infinitive: "swim", pastSimple: "swam", pastParticiple: "swum", turkish: "yüzmek", exInfinitive: "I like to swim.", exInfinitiveTr: "Yüzmeyi severim.", exPastSimple: "We swam in the lake.", exPastSimpleTr: "Gölde yüzdük.", exPastParticiple: "She has swum across the channel.", exPastParticipleTr: "Kanalı yüzerek geçti." },
+            { infinitive: "take", pastSimple: "took", pastParticiple: "taken", turkish: "almak, götürmek", exInfinitive: "Don't forget to take your keys.", exInfinitiveTr: "Anahtarlarını almayı unutma.", exPastSimple: "He took the book from the shelf.", exPastSimpleTr: "Kitabı raftan aldı.", exPastParticiple: "This seat is taken.", exPastParticipleTr: "Bu koltuk dolu (alınmış)." },
+            { infinitive: "teach", pastSimple: "taught", pastParticiple: "taught", turkish: "öğretmek", exInfinitive: "He teaches English.", exInfinitiveTr: "İngilizce öğretiyor.", exPastSimple: "She taught me how to play chess.", exPastSimpleTr: "Bana satranç oynamayı öğretti.", exPastParticiple: "This is taught in all schools.", exPastParticipleTr: "Bu, tüm okullarda öğretilir." },
+            { infinitive: "tear", pastSimple: "tore", pastParticiple: "torn", turkish: "yırtmak", exInfinitive: "Be careful not to tear the paper.", exInfinitiveTr: "Kağıdı yırtmamaya dikkat et.", exPastSimple: "He tore the letter into pieces.", exPastSimpleTr: "Mektubu parçalara ayırdı (yırttı).", exPastParticiple: "My shirt is torn.", exPastParticipleTr: "Gömleğim yırtık." },
+            { infinitive: "tell", pastSimple: "told", pastParticiple: "told", turkish: "anlatmak, söylemek", exInfinitive: "Tell me the truth.", exInfinitiveTr: "Bana doğruyu söyle.", exPastSimple: "She told him a secret.", exPastSimpleTr: "Ona bir sır söyledi.", exPastParticiple: "I was told to wait here.", exPastParticipleTr: "Bana burada beklemem söylendi." },
+            { infinitive: "think", pastSimple: "thought", pastParticiple: "thought", turkish: "düşünmek", exInfinitive: "I think you are right.", exInfinitiveTr: "Bence haklısın.", exPastSimple: "I thought about it all day.", exPastSimpleTr: "Bütün gün onu düşündüm.", exPastParticiple: "I have thought of a plan.", exPastParticipleTr: "Bir plan düşündüm." },
+            { infinitive: "throw", pastSimple: "threw", pastParticiple: "thrown", turkish: "atmak, fırlatmak", exInfinitive: "Throw the ball.", exInfinitiveTr: "Topu at.", exPastSimple: "He threw the keys to me.", exPastSimpleTr: "Anahtarları bana attı.", exPastParticiple: "The rubbish is thrown in the bin.", exPastParticipleTr: "Çöp, çöp kutusuna atılır." },
+            { infinitive: "understand", pastSimple: "understood", pastParticiple: "understood", turkish: "anlamak", exInfinitive: "I don't understand the question.", exInfinitiveTr: "Soruyu anlamıyorum.", exPastSimple: "He understood the problem.", exPastSimpleTr: "Sorunu anladı.", exPastParticiple: "Is that understood?", exPastParticipleTr: "Anlaşıldı mı?" },
+            { infinitive: "wake", pastSimple: "woke", pastParticiple: "woken", turkish: "uyanmak", exInfinitive: "What time do you wake up?", exInfinitiveTr: "Saat kaçta uyanırsın?", exPastSimple: "The noise woke me up.", exPastSimpleTr: "Gürültü beni uyandırdı.", exPastParticiple: "Have you woken the baby?", exPastParticipleTr: "Bebeği uyandırdın mı?" },
+            { infinitive: "wear", pastSimple: "wore", pastParticiple: "worn", turkish: "giymek, takmak", exInfinitive: "What should I wear?", exInfinitiveTr: "Ne giymeliyim?", exPastSimple: "She wore a red dress.", exPastSimpleTr: "Kırmızı bir elbise giydi.", exPastParticiple: "This coat is old and worn.", exPastParticipleTr: "Bu palto eski ve yıpranmış." },
+            { infinitive: "win", pastSimple: "won", pastParticiple: "won", turkish: "kazanmak", exInfinitive: "I want to win the game.", exInfinitiveTr: "Oyunu kazanmak istiyorum.", exPastSimple: "Our team won.", exPastSimpleTr: "Takımımız kazandı.", exPastParticiple: "He has won many awards.", exPastParticipleTr: "Birçok ödül kazandı." },
+            { infinitive: "write", pastSimple: "wrote", pastParticiple: "written", turkish: "yazmak", exInfinitive: "Please write your name.", exInfinitiveTr: "Lütfen adınızı yazın.", exPastSimple: "She wrote a book.", exPastSimpleTr: "Bir kitap yazdı.", exPastParticiple: "This was written by a famous author.", exPastParticipleTr: "Bu, ünlü bir yazar tarafından yazıldı." },
+
+            // --- 60 New Verbs Added Below ---
+            
+            { infinitive: "arise", pastSimple: "arose", pastParticiple: "arisen", turkish: "ortaya çıkmak, yükselmek", exInfinitive: "Problems may arise.", exInfinitiveTr: "Sorunlar ortaya çıkabilir.", exPastSimple: "A new issue arose.", exPastSimpleTr: "Yeni bir sorun ortaya çıktı.", exPastParticiple: "No such difficulties have arisen.", exPastParticipleTr: "Böyle zorluklar ortaya çıkmadı." },
+            { infinitive: "awake", pastSimple: "awoke", pastParticiple: "awoken", turkish: "uyanmak, uyandırmak", exInfinitive: "I need to awake early.", exInfinitiveTr: "Erken uyanmam lazım.", exPastSimple: "He awoke to a strange noise.", exPastSimpleTr: "Garip bir sese uyandı.", exPastParticiple: "She was awoken by the phone.", exPastParticipleTr: "Telefonla uyandırıldı." },
+            { infinitive: "bear", pastSimple: "bore", pastParticiple: "born/borne", turkish: "taşımak, katlanmak, doğurmak", exInfinitive: "I can't bear this pain.", exInfinitiveTr: "Bu acıya katlanamıyorum.", exPastSimple: "She bore three children.", exPastSimpleTr: "Üç çocuk doğurdu.", exPastParticiple: "He has borne this burden for years.", exPastParticipleTr: "Bu yükü yıllardır taşıyor." },
+            { infinitive: "bind", pastSimple: "bound", pastParticiple: "bound", turkish: "bağlamak, ciltlemek", exInfinitive: "You should bind the books.", exInfinitiveTr: "Kitapları ciltlemelisin.", exPastSimple: "They bound his hands.", exPastSimpleTr: "Ellerini bağladılar.", exPastParticiple: "We are bound by the contract.", exPastParticipleTr: "Sözleşmeyle bağlıyız." },
+            { infinitive: "bleed", pastSimple: "bled", pastParticiple: "bled", turkish: "kanamak", exInfinitive: "My finger is bleeding.", exInfinitiveTr: "Parmağım kanıyor.", exPastSimple: "His nose bled.", exPastSimpleTr: "Burnu kanadı.", exPastParticiple: "He has bled a lot.", exPastParticipleTr: "Çok kanamış." },
+            { infinitive: "breed", pastSimple: "bred", pastParticiple: "bred", turkish: "yetiştirmek, üremek", exInfinitive: "They breed horses.", exInfinitiveTr: "At yetiştiriyorlar.", exPastSimple: "He was born and bred in the city.", exPastSimpleTr: "Şehirde doğdu ve büyüdü.", exPastParticiple: "This dog was bred in Germany.", exPastParticipleTr: "Bu köpek Almanya'da yetiştirildi." },
+            { infinitive: "cast", pastSimple: "cast", pastParticiple: "cast", turkish: "atmak, fırlatmak, rol vermek", exInfinitive: "He will cast his fishing line.", exInfinitiveTr: "Oltasını atacak.", exPastSimple: "She cast a shadow on the wall.", exPastSimpleTr: "Duvara bir gölge düşürdü.", exPastParticiple: "He was cast as the hero.", exPastParticipleTr: "Kahraman rolü ona verildi." },
+            { infinitive: "cling", pastSimple: "clung", pastParticiple: "clung", turkish: "tutunmak, yapışmak", exInfinitive: "The baby clings to its mother.", exInfinitiveTr: "Bebek annesine yapışır.", exPastSimple: "He clung to the rope.", exPastSimpleTr: "İpe tutundu.", exPastParticiple: "The wet clothes have clung to her.", exPastParticipleTr: "Islak giysiler ona yapışmış." },
+            { infinitive: "creep", pastSimple: "crept", pastParticiple: "crept", turkish: "sürünmek, sessizce ilerlemek", exInfinitive: "We must creep so they don't hear us.", exInfinitiveTr: "Bizi duymamaları için sessizce ilerlemeliyız.", exPastSimple: "The cat crept up on the mouse.", exPastSimpleTr: "Kedi fareye sessizce yaklaştı.", exPastParticiple: "The fog has crept over the city.", exPastParticipleTr: "Sis şehrin üzerine çöktü." },
+            { infinitive: "flee", pastSimple: "fled", pastParticiple: "fled", turkish: "kaçmak, firar etmek", exInfinitive: "The prisoners will try to flee.", exInfinitiveTr: "Mahkumlar kaçmaya çalışacak.", exPastSimple: "They fled the country.", exPastSimpleTr: "Ülkeden kaçtılar.", exPastParticiple: "He has fled from justice.", exPastParticipleTr: "Adaletten kaçtı." },
+            { infinitive: "fling", pastSimple: "flung", pastParticiple: "flung", turkish: "fırlatmak, atmak", exInfinitive: "Don't just fling your clothes.", exInfinitiveTr: "Kıyafetlerini öylece atma.", exPastSimple: "He flung the book on the table.", exPastSimpleTr: "Kitabı masaya fırlattı.", exPastParticiple: "She was flung to the ground.", exPastParticipleTr: "Yere fırlatıldı." },
+            { infinitive: "forbid", pastSimple: "forbade", pastParticiple: "forbidden", turkish: "yasaklamak", exInfinitive: "I forbid you to go.", exInfinitiveTr: "Gitmeni yasaklıyorum.", exPastSimple: "His doctor forbade him from smoking.", exPastSimpleTr: "Doktoru ona sigarayı yasakladı.", exPastParticiple: "Smoking is forbidden here.", exPastParticipleTr: "Burada sigara içmek yasaktır." },
+            { infinitive: "forecast", pastSimple: "forecast", pastParticiple: "forecast", turkish: "tahmin etmek (hava)", exInfinitive: "It's hard to forecast the weather.", exInfinitiveTr: "Havayı tahmin etmek zor.", exPastSimple: "They forecast rain for today.", exPastSimpleTr: "Bugün için yağmur tahmini yaptılar.", exPastParticiple: "The weather was forecast correctly.", exPastParticipleTr: "Hava doğru tahmin edildi." },
+            { infinitive: "foresee", pastSimple: "foresaw", pastParticiple: "foreseen", turkish: "öngörmek, tahmin etmek", exInfinitive: "I can't foresee the future.", exInfinitiveTr: "Geleceği öngöremiyorum.", exPastSimple: "Nobody foresaw this problem.", exPastSimpleTr: "Kimse bu sorunu öngörmedi.", exPastParticiple: "It was an unforeseen complication.", exPastParticipleTr: "Bu öngörülemeyen bir komplikasyondu." },
+            { infinitive: "grind", pastSimple: "ground", pastParticiple: "ground", turkish: "öğütmek", exInfinitive: "I need to grind the coffee beans.", exInfinitiveTr: "Kahve çekirdeklerini öğütmem lazım.", exPastSimple: "He ground the pepper.", exPastSimpleTr: "Biberi öğüttü.", exPastParticiple: "The coffee is already ground.", exPastParticipleTr: "Kahve zaten öğütülmüş." },
+            { infinitive: "kneel", pastSimple: "knelt", pastParticiple: "knelt", turkish: "diz çökmek", exInfinitive: "You must kneel to pray.", exInfinitiveTr: "Dua etmek için diz çökmelisin.", exPastSimple: "He knelt before the queen.", exPastSimpleTr: "Kraliçenin önünde diz çöktü.", exPastParticiple: "She has knelt there for an hour.", exPastParticipleTr: "Bir saattir orada diz çöküyor." },
+            { infinitive: "lean", pastSimple: "leant/leaned", pastParticiple: "leant/leaned", turkish: "yaslanmak, eğilmek", exInfinitive: "Don't lean against the wall.", exInfinitiveTr: "Duvara yaslanma.", exPastSimple: "He leant out of the window.", exPastSimpleTr: "Pencereden dışarı eğildi.", exPastParticiple: "The tower has leaned for years.", exPastParticipleTr: "Kule yıllardır eğik duruyor." },
+            { infinitive: "leap", pastSimple: "leapt/leaped", pastParticiple: "leapt/leaped", turkish: "sıçramak, atlamak", exInfinitive: "The frog is about to leap.", exInfinitiveTr: "Kurbağa zıplamak üzere.", exPastSimple: "He leapt over the fence.", exPastSimpleTr: "Çitin üzerinden atladı.", exPastParticiple: "The company has leapt in value.", exPastParticipleTr: "Şirketin değeri fırladı." },
+            { infinitive: "learn", pastSimple: "learnt/learned", pastParticiple: "learnt/learned", turkish: "öğrenmek", exInfinitive: "I want to learn Turkish.", exInfinitiveTr: "Türkçe öğrenmek istiyorum.", exPastSimple: "We learned a lot today.", exPastSimpleTr: "Bugün çok şey öğrendik.", exPastParticiple: "This is a hard-learned lesson.", exPastParticipleTr: "Bu, zor öğrenilmiş bir ders." },
+            { infinitive: "seek", pastSimple: "sought", pastParticiple: "sought", turkish: "aramak, peşinde koşmak", exInfinitive: "We seek a peaceful solution.", exInfinitiveTr: "Barışçıl bir çözüm arıyoruz.", exPastSimple: "He sought help from the police.", exPastSimpleTr: "Polisten yardım istedi.", exPastParticiple: "This is a much sought-after item.", exPastParticipleTr: "Bu, çok aranan bir eşya." },
+            { infinitive: "sew", pastSimple: "sewed", pastParticiple: "sewn/sewed", turkish: "dikmek (dikiş)", exInfinitive: "Can you sew this button?", exInfinitiveTr: "Bu düğmeyi diker misin?", exPastSimple: "She sewed a new dress.", exPastSimpleTr: "Yeni bir elbise dikti.", exPastParticiple: "The seeds were sewn in spring.", exPastParticipleTr: "Tohumlar ilkbaharda ekildi." },
+            { infinitive: "shrink", pastSimple: "shrank", pastParticiple: "shrunk", turkish: "küçülmek, çekmek", exInfinitive: "This shirt will shrink in the wash.", exInfinitiveTr: "Bu gömlek yıkamada çeker.", exPastSimple: "My jeans shrank.", exPastSimpleTr: "Kot pantolonum çekti.", exPastParticiple: "The market has shrunk.", exPastParticipleTr: "Piyasa küçüldü." },
+            { infinitive: "slide", pastSimple: "slid", pastParticiple: "slid", turkish: "kaymak", exInfinitive: "Let's slide down the hill.", exInfinitiveTr: "Tepeden aşağı kayalım.", exPastSimple: "He slid on the ice.", exPastSimpleTr: "Buzda kaydı.", exPastParticiple: "The papers had slid off the desk.", exPastParticipleTr: "Kağıtlar masadan kaymıştı." },
+            { infinitive: "sling", pastSimple: "slung", pastParticiple: "slung", turkish: "asmak, fırlatmak", exInfinitive: "He will sling the bag over his shoulder.", exInfinitiveTr: "Çantayı omzuna asacak.", exPastSimple: "He slung his keys on the table.", exPastSimpleTr: "Anahtarlarını masaya fırlattı.", exPastParticiple: "The bag was slung over his back.", exPastParticipleTr: "Çanta sırtına asılmıştı." },
+            { infinitive: "slink", pastSimple: "slunk", pastParticiple: "slunk", turkish: "sessizce sokulmak/kaçmak", exInfinitive: "The cat likes to slink around.", exInfinitiveTr: "Kedi etrafta sessizce dolaşmayı sever.", exPastSimple: "He slunk out of the room.", exPastSimpleTr: "Odadan sessizce sıvıştı.", exPastParticiple: "The fox had slunk away.", exPastParticipleTr: "Tilki sessizce kaçmıştı." },
+            { infinitive: "slit", pastSimple: "slit", pastParticiple: "slit", turkish: "yarmak, yırtmak", exInfinitive: "You need to slit the envelope open.", exInfinitiveTr: "Zarfı açmak için yarmalısın.", exPastSimple: "She slit the paper with a knife.", exPastSimpleTr: "Kağıdı bıçakla yardı.", exPastParticiple: "The curtains had a slit in them.", exPastParticipleTr: "Perdelerde bir yırtık vardı." },
+            { infinitive: "smell", pastSimple: "smelt/smelled", pastParticiple: "smelt/smelled", turkish: "koklamak, kokmak", exInfinitive: "Smell this flower!", exInfinitiveTr: "Bu çiçeği kokla!", exPastSimple: "It smelled delicious.", exPastSimpleTr: "Nefis kokuyordu.", exPastParticiple: "I think I've smelled this before.", exPastParticipleTr: "Sanırım bunu daha önce koklamıştım." },
+            { infinitive: "sow", pastSimple: "sowed", pastParticiple: "sown/sowed", turkish: "ekmek (tohum)", exInfinitive: "It's time to sow the seeds.", exInfinitiveTr: "Tohum ekme zamanı.", exPastSimple: "He sowed the fields with wheat.", exPastSimpleTr: "Tarlalara buğday ekti.", exPastParticiple: "The seeds were sown early.", exPastParticipleTr: "Tohumlar erken ekildi." },
+            { infinitive: "speed", pastSimple: "sped/speeded", pastParticiple: "sped/speeded", turkish: "hız yapmak", exInfinitive: "You must not speed here.", exInfinitiveTr: "Burada hız yapmamalısın.", exPastSimple: "The car sped down the street.", exPastSimpleTr: "Araba caddede hızla ilerledi.", exPastParticiple: "He has sped through his work.", exPastParticipleTr: "İşini hızla bitirdi." },
+            { infinitive: "spell", pastSimple: "spelt/spelled", pastParticiple: "spelt/spelled", turkish: "hecelemek, harf harf söylemek", exInfinitive: "Can you spell your name?", exInfinitiveTr: "Adını heceleyebilir misin?", exPastSimple: "I think I spelled it wrong.", exPastSimpleTr: "Sanırım yanlış heceledim.", exPastParticiple: "It is spelled 'T-U-R-K-E-Y'.", exPastParticipleTr: "'T-U-R-K-E-Y' olarak hecelenir." },
+            { infinitive: "spill", pastSimple: "spilt/spilled", pastParticiple: "spilt/spilled", turkish: "dökmek", exInfinitive: "Be careful not to spill the milk.", exInfinitiveTr: "Sütü dökmemeye dikkat et.", exPastSimple: "He spilled coffee on his shirt.", exPastSimpleTr: "Gömleğine kahve döktü.", exPastParticiple: "There is spilt milk on the floor.", exPastParticipleTr: "Yerde dökülmüş süt var." },
+            { infinitive: "spin", pastSimple: "spun", pastParticiple: "spun", turkish: "dönmek, döndürmek", exInfinitive: "The wheels spin quickly.", exInfinitiveTr: "Tekerlekler hızla döner.", exPastSimple: "The dancer spun around.", exPastSimpleTr: "Dansçı etrafında döndü.", exPastParticiple: "The top has spun for a minute.", exPastParticipleTr: "Topaç bir dakikadır dönüyor." },
+            { infinitive: "spit", pastSimple: "spat", pastParticiple: "spat", turkish: "tükürmek", exInfinitive: "It's rude to spit.", exInfinitiveTr: "Tükürmek kabadır.", exPastSimple: "He spat on the ground.", exPastSimpleTr: "Yere tükürdü.", exPastParticiple: "The cat spat at the dog.", exPastParticipleTr: "Kedi köpeğe tısladı (tükürdü)." },
+            { infinitive: "split", pastSimple: "split", pastParticiple: "split", turkish: "bölmek, ayırmak", exInfinitive: "Let's split the bill.", exInfinitiveTr: "Hesabı bölelim.", exPastSimple: "He split the wood.", exPastSimpleTr: "Odunu yardı.", exPastParticiple: "The group has split into two.", exPastParticipleTr: "Grup ikiye bölündü." },
+            { infinitive: "spoil", pastSimple: "spoilt/spoiled", pastParticiple: "spoilt/spoiled", turkish: "bozmak, şımartmak", exInfinitive: "Don't spoil your appetite.", exInfinitiveTr: "İştahını kapatma (bozma).", exPastSimple: "The milk was spoiled.", exPastSimpleTr: "Süt bozulmuştu.", exPastParticiple: "He has been spoiled by his parents.", exPastParticipleTr: "Ailesi tarafından şımartıldı." },
+            { infinitive: "spread", pastSimple: "spread", pastParticiple: "spread", turkish: "yaymak, yayılmak", exInfinitive: "Spread the butter on the bread.", exInfinitiveTr: "Tereyağını ekmeğe sür (yay).", exPastSimple: "The news spread quickly.", exPastSimpleTr: "Haber çabucak yayıldı.", exPastParticiple: "The disease has spread to other towns.", exPastParticipleTr: "Hastalık diğer kasabalara yayıldı." },
+            { infinitive: "spring", pastSimple: "sprang", pastParticiple: "sprung", turkish: "sıçramak, fırlamak", exInfinitive: "The trap is ready to spring.", exInfinitiveTr: "Tuzak fırlamaya hazır.", exPastSimple: "He sprang out of bed.", exPastSimpleTr: "Yataktan fırladı.", exPastParticiple: "The boat has sprung a leak.", exPastParticipleTr: "Tekne su almaya başladı." },
+            { infinitive: "sting", pastSimple: "stung", pastParticiple: "stung", turkish: "sokmak (arı), batmak", exInfinitive: "A bee can sting.", exInfinitiveTr: "Arı sokabilir.", exPastSimple: "A wasp stung me.", exPastSimpleTr: "Beni bir yaban arısı soktu.", exPastParticiple: "I have been stung by a bee.", exPastParticipleTr: "Beni bir arı soktu." },
+            { infinitive: "stink", pastSimple: "stank", pastParticiple: "stunk", turkish: "kötü kokmak", exInfinitive: "This garbage will stink.", exInfinitiveTr: "Bu çöp kokacak.", exPastSimple: "The room stank of smoke.", exPastSimpleTr: "Oda duman kokuyordu.", exPastParticiple: "This food has stunk for days.", exPastParticipleTr: "Bu yiyecek günlerdir kokuyor." },
+            { infinitive: "stride", pastSimple: "strode", pastParticiple: "stridden", turkish: "uzun adımlarla yürümek", exInfinitive: "He will stride confidently.", exInfinitiveTr: "Güvenle yürüyecek.", exPastSimple: "She strode into the room.", exPastSimpleTr: "Uzun adımlarla odaya girdi.", exPastParticiple: "He has stridden across the stage.", exPastParticipleTr: "Sahneyi bir uçtan bir uca yürüdü." },
+            { infinitive: "strike", pastSimple: "struck", pastParticiple: "struck/stricken", turkish: "vurmak, çarpmak, grev yapmak", exInfinitive: "The clock is about to strike twelve.", exInfinitiveTr: "Saat on ikiyi vurmak üzere.", exPastSimple: "The lightning struck the tree.", exPastSimpleTr: "Yıldırım ağaca çarptı.", exPastParticiple: "The workers have struck for better pay.", exPastParticipleTr: "İşçiler daha iyi ücret için grev yaptı." },
+            { infinitive: "string", pastSimple: "strung", pastParticiple: "strung", turkish: "dizmek, germek (ip)", exInfinitive: "Can you string these beads?", exInfinitiveTr: "Bu boncukları dizebilir misin?", exPastSimple: "He strung the lights.", exPastSimpleTr: "Işıkları astı (gerdi).", exPastParticiple: "The guitar was strung perfectly.", exPastParticipleTr: "Gitarın telleri mükemmel gerilmişti." },
+            { infinitive: "strive", pastSimple: "strove", pastParticiple: "striven", turkish: "çabalamak, uğraşmak", exInfinitive: "We must strive for success.", exInfinitiveTr: "Başarı için çabalamalıyız.", exPastSimple: "She strove to finish on time.", exPastSimpleTr: "Zamanında bitirmek için çabaladı.", exPastParticiple: "They have striven hard.", exPastParticipleTr: "Çok çabaladılar." },
+            { infinitive: "swear", pastSimple: "swore", pastParticiple: "sworn", turkish: "yemin etmek, küfretmek", exInfinitive: "Do you swear to tell the truth?", exInfinitiveTr: "Doğruyu söyleyeceğine yemin eder misin?", exPastSimple: "He swore at the other driver.", exPastSimpleTr: "Diğer sürücüye küfretti.", exPastParticiple: "I have sworn to keep this secret.", exPastParticipleTr: "Bu sırrı saklayacağıma yemin ettim." },
+            { infinitive: "sweep", pastSimple: "swept", pastParticiple: "swept", turkish: "süpürmek", exInfinitive: "I need to sweep the floor.", exInfinitiveTr: "Yeri süpürmem lazım.", exPastSimple: "She swept the dust away.", exPastSimpleTr: "Tozu süpürdü.", exPastParticiple: "The floor has not been swept.", exPastParticipleTr: "Yer süpürülmemiş." },
+            { infinitive: "swell", pastSimple: "swelled", pastParticiple: "swollen/swelled", turkish: "şişmek, kabarmak", exInfinitive: "My ankle is starting to swell.", exInfinitiveTr: "Ayak bileğim şişmeye başlıyor.", exPastSimple: "His knee swelled up.", exPastSimpleTr: "Dizi şişti.", exPastParticiple: "Her eyes were swollen from crying.", exPastParticipleTr: "Gözleri ağlamaktan şişmişti." },
+            { infinitive: "swing", pastSimple: "swung", pastParticiple: "swung", turkish: "sallanmak, sallamak", exInfinitive: "The children love to swing.", exInfinitiveTr: "Çocuklar sallanmayı sever.", exPastSimple: "He swung the bat.", exPastSimpleTr: "Sopayı salladı.", exPastParticiple: "She has swung on the rope.", exPastParticipleTr: "İpte sallandı." },
+            { infinitive: "thrust", pastSimple: "thrust", pastParticiple: "thrust", turkish: "itmek, sokmak (zorla)", exInfinitive: "Thrust the key into the lock.", exInfinitiveTr: "Anahtarı kilide sok.", exPastSimple: "He thrust his hands into his pockets.", exPastSimpleTr: "Ellerini ceplerine soktu.", exPastParticiple: "A new duty was thrust upon him.", exPastParticipleTr: "Üzerine yeni bir görev yüklendi." },
+            { infinitive: "tread", pastSimple: "trod", pastParticiple: "trodden/trod", turkish: "basmak, çiğnemek", exInfinitive: "Don't tread on the flowers.", exInfinitiveTr: "Çiçeklerin üzerine basma.", exPastSimple: "He trod carefully on the ice.", exPastSimpleTr: "Buzun üzerinde dikkatlice yürüdü.", exPastParticiple: "This path is well trodden.", exPastParticipleTr: "Bu yol çok çiğnenmiş." },
+            { infinitive: "undergo", pastSimple: "underwent", pastParticiple: "undergone", turkish: "geçirmek (ameliyat), maruz kalmak", exInfinitive: "She will undergo surgery.", exInfinitiveTr: "Ameliyat geçirecek.", exPastSimple: "The company underwent big changes.", exPastSimpleTr: "Şirket büyük değişiklikler geçirdi.", exPastParticiple: "He has undergone a lot of stress.", exPastParticipleTr: "Çok fazla strese maruz kaldı." },
+            { infinitive: "upset", pastSimple: "upset", pastParticiple: "upset", turkish: "üzmek, devirmek", exInfinitive: "Don't upset your stomach.", exInfinitiveTr: "Mideni bozma (üzme).", exPastSimple: "The news upset him.", exPastSimpleTr: "Haber onu üzdü.", exPastParticiple: "I was upset by his words.", exPastParticipleTr: "Sözleri beni üzdü." },
+            { infinitive: "weave", pastSimple: "wove", pastParticiple: "woven", turkish: "dokumak, örmek", exInfinitive: "She can weave beautiful baskets.", exInfinitiveTr: "Güzel sepetler örebilir.", exPastSimple: "She wove a blanket.", exPastSimpleTr: "Bir battaniye dokudu.", exPastParticiple: "This silk is tightly woven.", exPastParticipleTr: "Bu ipek sıkı dokunmuş." },
+            { infinitive: "weep", pastSimple: "wept", pastParticiple: "wept", turkish: "ağlamak, gözyaşı dökmek", exInfinitive: "She began to weep.", exInfinitiveTr: "Ağlamaya başladı.", exPastSimple: "He wept for his lost friend.", exPastSimpleTr: "Kayıp arkadaşı için ağladı.", exPastParticiple: "She has wept all night.", exPastParticipleTr: "Bütün gece ağlamış." },
+            { infinitive: "wet", pastSimple: "wet/wetted", pastParticiple: "wet/wetted", turkish: "ıslatmak", exInfinitive: "Don't wet the floor.", exInfinitiveTr: "Yeri ıslatma.", exPastSimple: "The rain wet his clothes.", exPastSimpleTr: "Yağmur kıyafetlerini ıslattı.", exPastParticiple: "I have wet my hair.", exPastParticipleTr: "Saçımı ıslattım." },
+            { infinitive: "wind", pastSimple: "wound", pastParticiple: "wound", turkish: "sarmak, kurmak (saat)", exInfinitive: "I need to wind my watch.", exInfinitiveTr: "Saatimi kurmam gerekiyor.", exPastSimple: "She wound the scarf around her neck.", exPastSimpleTr: "Atkıyı boynuna doladı.", exPastParticiple: "The clock is fully wound.", exPastParticipleTr: "Saat tamamen kurulu." },
+            { infinitive: "withdraw", pastSimple: "withdrew", pastParticiple: "withdrawn", turkish: "geri çekmek, para çekmek", exInfinitive: "I need to withdraw some money.", exInfinitiveTr: "Biraz para çekmem gerekiyor.", exPastSimple: "He withdrew his application.", exPastSimpleTr: "Başvurusunu geri çekti.", exPastParticiple: "The troops have withdrawn.", exPastParticipleTr: "Askerler geri çekildi." },
+            { infinitive: "wring", pastSimple: "wrung", pastParticiple: "wrung", turkish: "sıkmak (çamaşır), burkmak", exInfinitive: "Wring the towel.", exInfinitiveTr: "Havluyu sık.", exPastSimple: "She wrung the water from the cloth.", exPastSimpleTr: "Bezin suyunu sıktı.", exPastParticiple: "He had wrung its neck.", exPastParticipleTr: "Boynunu burkmuştu." },
+            { infinitive: "abide", pastSimple: "abode", pastParticiple: "abode", turkish: "uymak, katlanmak", exInfinitive: "You must abide by the rules.", exInfinitiveTr: "Kurallara uymak zorundasın.", exPastSimple: "He abode by his decision.", exPastSimpleTr: "Kararına sadık kaldı.", exPastParticiple: "She has always abode by the law.", exPastParticipleTr: "Her zaman yasalara uymuştur." },
+            { infinitive: "alight", pastSimple: "alit/alighted", pastParticiple: "alit/alighted", turkish: "inmek (araçtan), konmak (kuş)", exInfinitive: "The passengers will alight here.", exInfinitiveTr: "Yolcular burada inecek.", exPastSimple: "A bird alit on the branch.", exPastSimpleTr: "Dala bir kuş kondu.", exPastParticiple: "The bus has alighted its passengers.", exPastParticipleTr: "Otobüs yolcularını indirdi." },
+            { infinitive: "behold", pastSimple: "beheld", pastParticiple: "beheld", turkish: "görmek, seyretmek", exInfinitive: "Behold, the king arrives!", exInfinitiveTr: "Bakın, kral geliyor!", exPastSimple: "We beheld a beautiful sunset.", exPastSimpleTr: "Güzel bir gün batımı seyrettik.", exPastParticiple: "It was a sight to be beheld.", exPastParticipleTr: "Görülmeye değer bir manzaraydı." }
+        ];
+
+        // Global State for Tab Switching
+        function switchTab(tabId) {
+            const views = document.querySelectorAll('.scroll-container');
+            const navItems = document.querySelectorAll('.nav-item');
+            
+            views.forEach(v => v.classList.add('hidden'));
+            navItems.forEach(n => n.classList.remove('active'));
+            
+            const activeView = document.getElementById('view-' + tabId);
+            activeView.classList.remove('hidden');
+            
+            // Find the button that called this and make it active
+            // Or find by index if called programmatically
+            const index = tabId === 'learn' ? 0 : 1;
+            navItems[index].classList.add('active');
+        }
+
+        // =========================================
+        // LOGIC: FLASHCARDS (LEARN MODE)
+        // =========================================
+        (function() {
+            let activeVerbs = [...irregularVerbs];
+            let learnedVerbs = [];
+            let currentVerbIndex = 0;
+
+            const card = document.getElementById('fc-card');
+            const cardContainer = document.getElementById('fc-cardContainer');
+            const prevButton = document.getElementById('fc-prevButton');
+            const randomButton = document.getElementById('fc-randomButton');
+            const nextButton = document.getElementById('fc-nextButton');
+            const learnedButtonFront = document.getElementById('fc-learnedButtonFront'); 
+            const learnedButtonBack = document.getElementById('fc-learnedButtonBack'); 
+            const controlsContainer = document.getElementById('fc-controlsContainer');
+            const progressText = document.getElementById('progressText');
+            const learnedList = document.getElementById('fc-learnedList');
+
+            // Elements to update
+            const elements = {
+                inf: document.getElementById('fc-verbInfinitive'),
+                tr: document.getElementById('fc-verbTurkish'),
+                exInf: document.getElementById('fc-exInfinitive'),
+                exInfTr: document.getElementById('fc-exInfinitiveTr'),
+                past: document.getElementById('fc-verbPastSimple'),
+                exPast: document.getElementById('fc-exPastSimple'),
+                exPastTr: document.getElementById('fc-exPastSimpleTr'),
+                part: document.getElementById('fc-verbPastParticiple'),
+                exPart: document.getElementById('fc-exPastParticiple'),
+                exPartTr: document.getElementById('fc-exPastParticipleTr'),
+                labels: document.querySelectorAll('#fc-cardFront p, #fc-exampleInfinitiveContainer')
+            };
+
+            // Shuffle helper
+            function shuffle(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            }
+
+            function loadVerb(index) {
+                if (activeVerbs.length === 0) return;
+                const verb = activeVerbs[index];
+                
+                elements.inf.textContent = verb.infinitive;
+                elements.tr.textContent = verb.turkish;
+                elements.exInf.textContent = verb.exInfinitive;
+                elements.exInfTr.textContent = verb.exInfinitiveTr;
+                elements.past.textContent = verb.pastSimple;
+                elements.exPast.textContent = verb.exPastSimple;
+                elements.exPastTr.textContent = verb.exPastSimpleTr;
+                elements.part.textContent = verb.pastParticiple;
+                elements.exPart.textContent = verb.exPastParticiple;
+                elements.exPartTr.textContent = verb.exPastParticipleTr;
+                
+                card.classList.remove('is-flipped');
+            }
+
+            function updateDashboard() {
+                progressText.textContent = `${activeVerbs.length} Remaining`;
+                
+                // Render learned list
+                learnedList.innerHTML = '';
+                if (learnedVerbs.length === 0) {
+                    learnedList.innerHTML = '<li class="text-gray-400 text-center italic text-xs p-2">No learned words yet.</li>';
+                } else {
+                    learnedVerbs.sort((a, b) => a.infinitive.localeCompare(b.infinitive));
+                    learnedVerbs.forEach((verb, idx) => {
+                        const li = document.createElement('li');
+                        li.className = 'flex justify-between items-center p-2 border-b border-gray-100 last:border-b-0 hover:bg-gray-50';
+                        li.innerHTML = `
+                            <span class="font-bold text-gray-700 text-sm">${verb.infinitive}</span>
+                            <button data-index="${idx}" class="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-1 rounded font-semibold hover:bg-indigo-100">Restore</button>
+                        `;
+                        learnedList.appendChild(li);
+                    });
+                }
+
+                if (activeVerbs.length === 0) {
+                    // Empty State
+                    elements.inf.textContent = "All Done! 🎉";
+                    elements.tr.textContent = "Great job!";
+                    elements.exInf.textContent = "";
+                    elements.exInfTr.textContent = "";
+                    // Hide secondary elements
+                    document.getElementById('fc-exampleInfinitiveContainer').classList.add('opacity-0');
+                    document.getElementById('fc-labelInfinitive').classList.add('opacity-0');
+                    controlsContainer.classList.add('opacity-50', 'pointer-events-none');
+                    learnedButtonFront.classList.add('hidden');
+                    learnedButtonBack.classList.add('hidden');
+                    cardContainer.style.pointerEvents = 'none';
+                } else {
+                    // Active State
+                    if (currentVerbIndex >= activeVerbs.length) currentVerbIndex = 0;
+                    loadVerb(currentVerbIndex);
+                    
+                    document.getElementById('fc-exampleInfinitiveContainer').classList.remove('opacity-0');
+                    document.getElementById('fc-labelInfinitive').classList.remove('opacity-0');
+                    controlsContainer.classList.remove('opacity-50', 'pointer-events-none');
+                    learnedButtonFront.classList.remove('hidden');
+                    learnedButtonBack.classList.remove('hidden');
+                    cardContainer.style.pointerEvents = 'auto';
+
+                    // Nav buttons state
+                    const hasNav = activeVerbs.length > 1;
+                    prevButton.disabled = !hasNav;
+                    randomButton.disabled = !hasNav;
+                    nextButton.disabled = !hasNav;
+                }
+            }
+
+            // Event Handlers
+            cardContainer.addEventListener('click', (e) => {
+                if(e.target.closest('button')) return;
+                card.classList.toggle('is-flipped');
+            });
+
+            prevButton.addEventListener('click', () => {
+                if (activeVerbs.length < 2) return;
+                currentVerbIndex = (currentVerbIndex - 1 + activeVerbs.length) % activeVerbs.length;
+                loadVerb(currentVerbIndex);
+            });
+
+            nextButton.addEventListener('click', () => {
+                if (activeVerbs.length < 2) return;
+                currentVerbIndex = (currentVerbIndex + 1) % activeVerbs.length;
+                loadVerb(currentVerbIndex);
+            });
+
+            randomButton.addEventListener('click', () => {
+                if (activeVerbs.length < 2) return;
+                let newIdx = currentVerbIndex;
+                while(newIdx === currentVerbIndex) {
+                    newIdx = Math.floor(Math.random() * activeVerbs.length);
+                }
+                currentVerbIndex = newIdx;
+                loadVerb(currentVerbIndex);
+            });
+
+            function handleLearned(e) {
+                e.stopPropagation();
+                if (activeVerbs.length === 0) return;
+                const [learned] = activeVerbs.splice(currentVerbIndex, 1);
+                learnedVerbs.push(learned);
+                updateDashboard();
+            }
+            
+            learnedButtonFront.addEventListener('click', handleLearned);
+            learnedButtonBack.addEventListener('click', handleLearned);
+
+            learnedList.addEventListener('click', (e) => {
+                if (!e.target.matches('button')) return;
+                const idx = parseInt(e.target.dataset.index, 10);
+                const [restored] = learnedVerbs.splice(idx, 1);
+                activeVerbs.push(restored);
+                updateDashboard();
+            });
+
+            // Init
+            shuffle(activeVerbs);
+            updateDashboard();
+        })();
+
+        // =========================================
+        // LOGIC: PRACTICE (QUIZ MODE)
+        // =========================================
+        (function() {
+            let quizVerbs = []; // Will be a copy of irregularVerbs
+            let quizIndex = 0;
+            let score = 0;
+            let hintUsed = false;
+
+            // Quiz Elements
+            const els = {
+                inf: document.getElementById('qz-infinitive'),
+                simple: document.getElementById('qz-simple'),
+                part: document.getElementById('qz-participle'),
+                feedback: document.getElementById('qz-feedback'),
+                checkBtn: document.getElementById('qz-check-btn'),
+                hintBtn: document.getElementById('qz-hint-btn'),
+                nextBtn: document.getElementById('qz-next-btn'),
+                progress: document.getElementById('qz-progress'),
+                score: document.getElementById('qz-score')
+            };
+
+            function shuffle(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            }
+
+            function loadQuizVerb() {
+                if (quizIndex >= quizVerbs.length) {
+                    quizIndex = 0;
+                    shuffle(quizVerbs);
+                    alert("Quiz loop complete! Starting over.");
+                }
+
+                const verb = quizVerbs[quizIndex];
+                els.inf.textContent = verb.infinitive;
+                els.progress.textContent = `${quizIndex + 1} / ${quizVerbs.length}`;
+                
+                // Reset
+                hintUsed = false;
+                els.simple.value = '';
+                els.part.value = '';
+                
+                // Remove classes
+                els.simple.classList.remove('correct-ring', 'incorrect-ring');
+                els.part.classList.remove('correct-ring', 'incorrect-ring');
+                
+                // Enable inputs
+                els.simple.disabled = false;
+                els.part.disabled = false;
+                
+                els.feedback.innerHTML = '';
+                
+                // Reset Buttons
+                els.checkBtn.disabled = false;
+                els.checkBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                els.hintBtn.disabled = false;
+                els.hintBtn.classList.remove('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+                els.hintBtn.classList.add('bg-yellow-400', 'text-yellow-900', 'hover:bg-yellow-500');
+
+                els.nextBtn.disabled = true;
+                els.nextBtn.classList.add('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+                els.nextBtn.classList.remove('bg-blue-600', 'text-white', 'hover:bg-blue-700');
+            }
+
+            function normalize(str) {
+                return str.toLowerCase().trim();
+            }
+
+            function checkAnswer() {
+                const verb = quizVerbs[quizIndex];
+                
+                // Handle multiple answers (was/were, gotten/got)
+                const simpleCorrect = verb.pastSimple.split('/').some(ans => normalize(ans) === normalize(els.simple.value));
+                const partCorrect = verb.pastParticiple.split('/').some(ans => normalize(ans) === normalize(els.part.value));
+
+                // UI Feedback
+                els.simple.classList.toggle('correct-ring', simpleCorrect);
+                els.simple.classList.toggle('incorrect-ring', !simpleCorrect);
+                
+                els.part.classList.toggle('correct-ring', partCorrect);
+                els.part.classList.toggle('incorrect-ring', !partCorrect);
+
+                if (simpleCorrect && partCorrect) {
+                    // Success
+                    if (!hintUsed) score += 10;
+                    els.score.textContent = `Score: ${score}`;
+                    els.feedback.innerHTML = `<span class="text-green-600 font-bold text-lg">Correct! ${hintUsed ? '' : '+10'}</span>`;
+                    
+                    // Disable inputs
+                    els.simple.disabled = true;
+                    els.part.disabled = true;
+                    els.checkBtn.disabled = true;
+                    els.checkBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    els.hintBtn.disabled = true;
+                    els.hintBtn.classList.add('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+                    els.hintBtn.classList.remove('bg-yellow-400', 'text-yellow-900');
+
+                    // Enable Next
+                    els.nextBtn.disabled = false;
+                    els.nextBtn.classList.remove('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+                    els.nextBtn.classList.add('bg-blue-600', 'text-white', 'hover:bg-blue-700');
+                    els.nextBtn.focus();
+
+                } else {
+                    // Failure
+                    let msg = '';
+                    if (!simpleCorrect) msg += `Past: <span class="font-bold text-red-600">${verb.pastSimple}</span><br>`;
+                    if (!partCorrect) msg += `Participle: <span class="font-bold text-red-600">${verb.pastParticiple}</span>`;
+                    els.feedback.innerHTML = `<div class="text-sm">${msg}</div>`;
+                }
+            }
+
+            function showHint() {
+                hintUsed = true;
+                const verb = quizVerbs[quizIndex];
+                // Fill Simple Past
+                els.simple.value = verb.pastSimple.split('/')[0];
+                els.simple.classList.add('correct-ring');
+                els.simple.classList.remove('incorrect-ring');
+                // Focus Participle
+                els.part.focus();
+                
+                score = Math.max(0, score - 5);
+                els.score.textContent = `Score: ${score}`;
+                
+                els.hintBtn.disabled = true;
+                els.hintBtn.classList.add('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+                els.hintBtn.classList.remove('bg-yellow-400', 'text-yellow-900');
+            }
+
+            // Listeners
+            els.checkBtn.addEventListener('click', checkAnswer);
+            els.hintBtn.addEventListener('click', showHint);
+            els.nextBtn.addEventListener('click', () => {
+                quizIndex++;
+                loadQuizVerb();
+            });
+
+            els.simple.addEventListener('keypress', (e) => {
+                if(e.key === 'Enter') els.part.focus();
+            });
+            els.part.addEventListener('keypress', (e) => {
+                if(e.key === 'Enter') els.checkBtn.click();
+            });
+
+            // Init
+            quizVerbs = [...irregularVerbs]; // Copy master list
+            shuffle(quizVerbs);
+            loadQuizVerb();
+
+        })();
+    </script>
+</body>
+</html>
+
