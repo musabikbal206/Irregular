@@ -2,218 +2,104 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- Viewport fit=cover is crucial for utilizing the notch area -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Irregular Verbs Ultimate</title>
     
-    <!-- iOS PWA Configuration -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Verbs Pro">
     <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3389/3389081.png">
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        ios: {
-                            bg: '#F2F2F7',
-                            card: '#FFFFFF',
-                            blue: '#007AFF',
-                            separator: '#C6C6C8'
-                        }
-                    }
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: { ios: { bg: '#F2F2F7', card: '#FFFFFF', blue: '#007AFF', separator: '#C6C6C8' } }
                 },
             },
         }
     </script>
 
     <style>
-        /* --- Global iOS Fixes --- */
-        html, body {
-            height: 100%;
-            overflow: hidden; /* we manage scroll in sub-containers */
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #F2F2F7;
-            /* Prevent rubber-banding on the body itself */
-            overscroll-behavior-y: none;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* Prevent auto-zoom on inputs in iOS by enforcing 16px */
-        input, textarea, select { 
-            font-size: 16px !important; 
-        }
-
-        /* Remove tap highlight color */
-        * {
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
-        }
-
-        /* --- Layout Containers --- */
-        /* The main scrollable area for each view */
-        .scroll-container {
-            height: 100dvh; /* Dynamic viewport height for mobile browsers */
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch; /* Momentum scrolling */
-            padding-top: calc(1rem + env(safe-area-inset-top)); 
-            padding-bottom: calc(6rem + env(safe-area-inset-bottom)); /* Space for bottom nav */
-            padding-left: env(safe-area-inset-left);
-            padding-right: env(safe-area-inset-right);
-        }
-
-        /* --- 3D Card Styles (Flashcards) --- */
-        .card-container {
-            perspective: 1000px;
-        }
-
-        .card {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            transform-style: preserve-3d;
-            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
-            -webkit-transform-style: preserve-3d; 
-        }
-
-        .card.is-flipped {
-            transform: rotateY(180deg);
-        }
-
-        .card-face {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            backface-visibility: hidden;
-            -webkit-backface-visibility: hidden; /* Critical for Safari */
-            /* Fix for 3D rendering glitch on some iOS versions */
-            transform: rotateX(0deg); 
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            padding: 1.5rem; 
-            overflow-y: auto;
-        }
-
-        .card-back {
-            transform: rotateY(180deg);
-        }
-
-        /* --- Feedback Styles (Practice) --- */
-        .correct-ring {
-            box-shadow: 0 0 0 2px #10b981; /* green-500 */
-            background-color: #f0fdf4;
-            border-color: #10b981 !important;
-        }
-        .incorrect-ring {
-            box-shadow: 0 0 0 2px #ef4444; /* red-500 */
-            background-color: #fef2f2;
-            border-color: #ef4444 !important;
-        }
-
-        /* --- Navigation Bar --- */
-        .nav-bar {
-            padding-bottom: env(safe-area-inset-bottom);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            background-color: rgba(255, 255, 255, 0.85);
-            border-top: 0.5px solid rgba(0,0,0,0.2);
-        }
-
-        .nav-item.active {
-            color: #007AFF;
-        }
+        html, body { height: 100%; overflow: hidden; }
+        body { font-family: 'Inter', sans-serif; background-color: #F2F2F7; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+        input, textarea, select { font-size: 16px !important; }
+        * { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        .scroll-container { height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: calc(1rem + env(safe-area-inset-top)); padding-bottom: calc(6rem + env(safe-area-inset-bottom)); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+        .card-container { perspective: 1000px; }
+        .card { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); -webkit-transform-style: preserve-3d; }
+        .card.is-flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateX(0deg); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 1.5rem; overflow-y: auto; }
+        .card-back { transform: rotateY(180deg); }
+        .correct-ring { box-shadow: 0 0 0 2px #10b981; background-color: #f0fdf4; border-color: #10b981 !important; }
+        .incorrect-ring { box-shadow: 0 0 0 2px #ef4444; background-color: #fef2f2; border-color: #ef4444 !important; }
+        .nav-bar { padding-bottom: env(safe-area-inset-bottom); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); background-color: rgba(255, 255, 255, 0.85); border-top: 0.5px solid rgba(0,0,0,0.2); }
+        .nav-item.active { color: #007AFF; }
+        .nav-item.active svg { fill: currentColor; stroke: currentColor; }
+        .nav-item { color: #8E8E93; transition: all 0.2s ease; }
+        button:active { transform: scale(0.97); opacity: 0.9; }
         
-        .nav-item.active svg {
-            fill: currentColor; 
-            stroke: currentColor;
-        }
-
-        .nav-item {
-            color: #8E8E93;
-            transition: all 0.2s ease;
-        }
-
-        /* Button press effect */
-        button:active {
-            transform: scale(0.97);
-            opacity: 0.9;
-        }
+        /* Audio interaction styles */
+        .audio-word { cursor: pointer; transition: opacity 0.2s; }
+        .audio-word:active { opacity: 0.6; transform: scale(0.98); }
+        .speaker-icon { display: inline-block; width: 1em; height: 1em; margin-left: 0.3em; opacity: 0.6; vertical-align: middle; }
     </style>
 </head>
 <body>
 
-    <!-- VIEW 1: LEARN (FLASHCARDS) -->
     <div id="view-learn" class="scroll-container w-full">
         <div class="max-w-md mx-auto flex flex-col h-full min-h-[500px] justify-center">
-            <!-- Header -->
             <div class="text-center mb-6">
                 <h1 class="text-3xl font-bold text-indigo-700">Flashcards</h1>
                 <p id="progressText" class="text-gray-500 text-xs font-medium mt-1 uppercase tracking-wide"></p>
             </div>
             
-            <!-- Card Container -->
             <div class="card-container w-full h-96" id="fc-cardContainer">
                 <div class="card shadow-2xl rounded-2xl" id="fc-card">
-                    
-                    <!-- Front -->
                     <div class="card-face card-front bg-gray-900 text-yellow-300 rounded-2xl shadow-xl border border-gray-700" id="fc-cardFront">
-                        <button id="fc-learnedButtonFront" class="absolute top-4 right-4 bg-yellow-300 text-black py-1.5 px-3 rounded-full text-xs font-bold shadow hover:bg-yellow-400 z-10">
-                            Mark Learned
-                        </button>
+                        <button id="fc-learnedButtonFront" class="absolute top-4 right-4 bg-yellow-300 text-black py-1.5 px-3 rounded-full text-xs font-bold shadow hover:bg-yellow-400 z-10">Mark Learned</button>
+                        
+                        <div class="absolute top-4 left-4 text-yellow-500/50 text-[10px] uppercase font-bold tracking-wider">🔊 Tap words to listen</div>
 
                         <div class="w-full text-center mt-2">
                             <p class="text-xs text-yellow-500 mb-1 uppercase tracking-wider" id="fc-labelInfinitive">Infinitive</p>
-                            <h2 class="text-5xl font-bold tracking-tight" id="fc-verbInfinitive"></h2>
+                            <h2 class="text-5xl font-bold tracking-tight audio-word flex items-center justify-center gap-2" id="fc-verbInfinitive">
+                                <span>...</span>
+                            </h2>
                             <p class="text-lg text-yellow-400 mt-2 font-medium" id="fc-verbTurkish"></p>
                         </div>
-                        
                         <div class="mt-8 text-left w-full px-2 p-4 bg-gray-800/50 rounded-xl" id="fc-exampleInfinitiveContainer">
                             <p class="text-[10px] text-yellow-600 font-bold uppercase mb-1">Example</p>
                             <p class="text-sm leading-snug" id="fc-exInfinitive"></p>
                             <p class="text-sm italic text-yellow-500 opacity-70 mt-1" id="fc-exInfinitiveTr"></p>
                         </div>
-                        
                         <p class="text-yellow-600/70 mt-auto text-center text-[10px] uppercase tracking-[0.2em] animate-pulse mb-2">Tap to flip</p>
                     </div>
                     
-                    <!-- Back -->
                     <div class="card-face card-back bg-gray-900 text-yellow-300 rounded-2xl shadow-xl border border-gray-700">
-                        <button id="fc-learnedButtonBack" class="absolute top-4 right-4 bg-yellow-300 text-black py-1.5 px-3 rounded-full text-xs font-bold shadow hover:bg-yellow-400 z-10">
-                            Mark Learned
-                        </button>
-
+                        <button id="fc-learnedButtonBack" class="absolute top-4 right-4 bg-yellow-300 text-black py-1.5 px-3 rounded-full text-xs font-bold shadow hover:bg-yellow-400 z-10">Mark Learned</button>
                         <div class="w-full text-left px-1 space-y-4 self-start mt-4">
-                            <!-- Past Simple -->
                             <div class="bg-gray-800/30 p-3 rounded-lg">
                                 <p class="text-[10px] text-yellow-500 mb-1 uppercase tracking-wider">Past Simple</p>
-                                <h3 class="text-2xl font-semibold mb-1" id="fc-verbPastSimple"></h3>
+                                <h3 class="text-2xl font-semibold mb-1 audio-word flex items-center gap-2" id="fc-verbPastSimple">
+                                    <span>...</span>
+                                </h3>
                                 <div class="pl-2 border-l-2 border-yellow-600/50">
                                     <p class="text-xs opacity-90" id="fc-exPastSimple"></p>
                                     <p class="text-xs italic text-yellow-500 opacity-60" id="fc-exPastSimpleTr"></p>
                                 </div>
                             </div>
-                            
-                            <!-- Past Participle -->
                             <div class="bg-gray-800/30 p-3 rounded-lg">
                                 <p class="text-[10px] text-yellow-500 mb-1 uppercase tracking-wider">Past Participle</p>
-                                <h3 class="text-2xl font-semibold mb-1" id="fc-verbPastParticiple"></h3>
+                                <h3 class="text-2xl font-semibold mb-1 audio-word flex items-center gap-2" id="fc-verbPastParticiple">
+                                    <span>...</span>
+                                </h3>
                                 <div class="pl-2 border-l-2 border-yellow-600/50">
                                     <p class="text-xs opacity-90" id="fc-exPastParticiple"></p>
                                     <p class="text-xs italic text-yellow-500 opacity-60" id="fc-exPastParticipleTr"></p>
@@ -224,129 +110,94 @@
                 </div>
             </div>
             
-            <!-- Controls -->
             <div id="fc-controlsContainer" class="mt-8 flex justify-center gap-3">
-                <button id="fc-prevButton" class="flex-1 bg-white text-gray-700 py-3 px-4 rounded-xl font-bold shadow-sm border border-gray-200 active:bg-gray-50">
-                    Previous
-                </button>
-                <button id="fc-randomButton" class="flex-1 bg-indigo-600 text-white py-3 px-4 rounded-xl font-bold shadow-lg shadow-indigo-200 active:bg-indigo-700">
-                    Random
-                </button>
-                <button id="fc-nextButton" class="flex-1 bg-white text-gray-700 py-3 px-4 rounded-xl font-bold shadow-sm border border-gray-200 active:bg-gray-50">
-                    Next
-                </button>
+                <button id="fc-prevButton" class="flex-1 bg-white text-gray-700 py-3 px-4 rounded-xl font-bold shadow-sm border border-gray-200 active:bg-gray-50">Previous</button>
+                <button id="fc-randomButton" class="flex-1 bg-indigo-600 text-white py-3 px-4 rounded-xl font-bold shadow-lg shadow-indigo-200 active:bg-indigo-700">Random</button>
+                <button id="fc-nextButton" class="flex-1 bg-white text-gray-700 py-3 px-4 rounded-xl font-bold shadow-sm border border-gray-200 active:bg-gray-50">Next</button>
             </div>
 
-            <!-- Learned Words List Toggle -->
             <div class="mt-8 w-full">
+                <button onclick="resetApp()" class="w-full mb-4 text-[10px] text-red-400 uppercase tracking-widest hover:text-red-600 transition-colors">Reset ALL Data</button>
+
                 <details class="group">
                     <summary class="list-none cursor-pointer text-center text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center justify-center gap-2">
                         <span>Show Learned Words</span>
                         <span class="transition-transform group-open:rotate-180">▼</span>
                     </summary>
                     <div class="bg-white rounded-xl shadow-sm p-2 max-h-40 overflow-y-auto border border-gray-200">
-                        <ul id="fc-learnedList">
-                            <!-- Learned verbs injected here -->
-                        </ul>
+                        <ul id="fc-learnedList"></ul>
                     </div>
                 </details>
             </div>
         </div>
     </div>
 
-    <!-- VIEW 2: PRACTICE (QUIZ) -->
     <div id="view-practice" class="scroll-container w-full hidden">
         <div class="bg-white w-full max-w-md mx-auto p-6 rounded-2xl shadow-sm border border-gray-100 mt-4">
-            <h1 class="text-2xl font-bold text-center text-gray-800 mb-6">
-                Verb Quiz
-            </h1>
-
-            <!-- Score & Progress -->
+            <h1 class="text-2xl font-bold text-center text-gray-800 mb-6">Verb Quiz</h1>
+            
             <div class="flex justify-between items-center mb-6 p-3 bg-blue-50 rounded-lg">
-                <div id="qz-score" class="text-lg font-bold text-blue-600">Score: 0</div>
+                <div class="flex items-center gap-3">
+                    <div id="qz-score" class="text-lg font-bold text-blue-600">Score: 0</div>
+                    <button id="qz-reset-btn" class="text-[10px] bg-white border border-red-200 text-red-400 px-2 py-1 rounded-md uppercase font-bold tracking-wider hover:bg-red-50 transition-colors" title="Reset Quiz Score Only">Reset</button>
+                </div>
                 <div class="text-xs font-medium text-blue-400" id="qz-progress">Loading...</div>
             </div>
 
             <div id="qz-card" class="transition-all duration-300">
-                <!-- Infinitive -->
                 <div class="mb-8">
-                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 text-center">Convert this Infinitive</label>
-                    <div id="qz-infinitive" class="w-full py-6 bg-white border-2 border-blue-100 rounded-xl text-3xl font-bold text-center text-blue-600 shadow-sm">
-                        Loading...
-                    </div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 text-center">Convert this Infinitive (Tap to listen)</label>
+                    <div id="qz-infinitive" class="w-full py-6 bg-white border-2 border-blue-100 rounded-xl text-3xl font-bold text-center text-blue-600 shadow-sm audio-word">Loading...</div>
                 </div>
-
-                <!-- User Inputs -->
                 <div class="space-y-5 mb-6">
                     <div>
                         <label for="qz-simple" class="block text-sm font-medium text-gray-600 mb-1 ml-1">Past Simple</label>
-                        <input type="text" id="qz-simple" 
-                               class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl text-lg transition-all focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none" 
-                               autocomplete="off" 
-                               autocorrect="off" 
-                               autocapitalize="none"
-                               spellcheck="false"
-                               placeholder="Type answer...">
+                        <input type="text" id="qz-simple" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl text-lg transition-all focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type answer...">
                     </div>
                     <div>
                         <label for="qz-participle" class="block text-sm font-medium text-gray-600 mb-1 ml-1">Past Participle</label>
-                        <input type="text" id="qz-participle" 
-                               class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl text-lg transition-all focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none" 
-                               autocomplete="off" 
-                               autocorrect="off" 
-                               autocapitalize="none"
-                               spellcheck="false"
-                               placeholder="Type answer...">
+                        <input type="text" id="qz-participle" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl text-lg transition-all focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Type answer...">
                     </div>
                 </div>
-
-                <!-- Feedback -->
-                <div id="qz-feedback" class="text-center min-h-[3.5rem] mb-4 flex items-center justify-center text-sm">
-                    <!-- Feedback messages -->
-                </div>
-
-                <!-- Action Buttons -->
+                <div id="qz-feedback" class="text-center min-h-[3.5rem] mb-4 flex items-center justify-center text-sm"></div>
                 <div class="grid grid-cols-3 gap-3">
-                    <button id="qz-check-btn" class="w-full py-3.5 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-md shadow-blue-200 hover:bg-blue-700">
-                        Check
-                    </button>
-                    <button id="qz-hint-btn" class="w-full py-3.5 bg-yellow-400 text-yellow-900 rounded-xl font-bold text-sm shadow-md shadow-yellow-100 hover:bg-yellow-500">
-                        Hint
-                    </button>
-                    <button id="qz-next-btn" class="w-full py-3.5 bg-gray-200 text-gray-400 rounded-xl font-bold text-sm cursor-not-allowed" disabled>
-                        Next
-                    </button>
+                    <button id="qz-check-btn" class="w-full py-3.5 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-md shadow-blue-200 hover:bg-blue-700">Check</button>
+                    <button id="qz-hint-btn" class="w-full py-3.5 bg-yellow-400 text-yellow-900 rounded-xl font-bold text-sm shadow-md shadow-yellow-100 hover:bg-yellow-500">Hint</button>
+                    <button id="qz-next-btn" class="w-full py-3.5 bg-gray-200 text-gray-400 rounded-xl font-bold text-sm cursor-not-allowed" disabled>Next</button>
                 </div>
             </div>
         </div>
-        
         <div class="max-w-md mx-auto mt-6 text-center px-6">
-            <p class="text-xs text-gray-400 leading-relaxed">
-                Tip: Correct answers grant 10 points. Using a hint costs 5 points.
-            </p>
+            <p class="text-xs text-gray-400 leading-relaxed">Tip: Correct answers grant 10 points. Using a hint costs 5 points.</p>
         </div>
     </div>
 
-    <!-- BOTTOM NAVIGATION -->
     <nav class="nav-bar fixed bottom-0 w-full z-50">
         <div class="flex justify-around items-center h-16 max-w-md mx-auto">
             <button class="nav-item active flex flex-col items-center justify-center w-full h-full" onclick="switchTab('learn')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mb-1">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-                </svg>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mb-1"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
                 <span class="text-[10px] font-semibold tracking-wide">Cards</span>
             </button>
-            
             <button class="nav-item flex flex-col items-center justify-center w-full h-full" onclick="switchTab('practice')">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mb-1">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
-                </svg>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mb-1"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                 <span class="text-[10px] font-semibold tracking-wide">Practice</span>
             </button>
         </div>
     </nav>
 
     <script>
+        // --- SPEECH ENGINE ---
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Cancel previous
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US'; // American English
+                utterance.rate = 0.8; // Slightly slower for learners
+                utterance.pitch = 1;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
         // --- MASTER DATA ---
         const irregularVerbs = [
             { infinitive: "be", pastSimple: "was/were", pastParticiple: "been", turkish: "olmak", exInfinitive: "I want to be a doctor.", exInfinitiveTr: "Doktor olmak istiyorum.", exPastSimple: "She was sick yesterday.", exPastSimpleTr: "Dün hastaydı.", exPastParticiple: "Have you ever been to Turkey?", exPastParticipleTr: "Hiç Türkiye'de bulundun mu?" },
@@ -446,9 +297,8 @@
             { infinitive: "wear", pastSimple: "wore", pastParticiple: "worn", turkish: "giymek, takmak", exInfinitive: "What should I wear?", exInfinitiveTr: "Ne giymeliyim?", exPastSimple: "She wore a red dress.", exPastSimpleTr: "Kırmızı bir elbise giydi.", exPastParticiple: "This coat is old and worn.", exPastParticipleTr: "Bu palto eski ve yıpranmış." },
             { infinitive: "win", pastSimple: "won", pastParticiple: "won", turkish: "kazanmak", exInfinitive: "I want to win the game.", exInfinitiveTr: "Oyunu kazanmak istiyorum.", exPastSimple: "Our team won.", exPastSimpleTr: "Takımımız kazandı.", exPastParticiple: "He has won many awards.", exPastParticipleTr: "Birçok ödül kazandı." },
             { infinitive: "write", pastSimple: "wrote", pastParticiple: "written", turkish: "yazmak", exInfinitive: "Please write your name.", exInfinitiveTr: "Lütfen adınızı yazın.", exPastSimple: "She wrote a book.", exPastSimpleTr: "Bir kitap yazdı.", exPastParticiple: "This was written by a famous author.", exPastParticipleTr: "Bu, ünlü bir yazar tarafından yazıldı." },
-
-            // --- 60 New Verbs Added Below ---
             
+            // ... All other verbs are assumed to be here (60 new verbs) ...
             { infinitive: "arise", pastSimple: "arose", pastParticiple: "arisen", turkish: "ortaya çıkmak, yükselmek", exInfinitive: "Problems may arise.", exInfinitiveTr: "Sorunlar ortaya çıkabilir.", exPastSimple: "A new issue arose.", exPastSimpleTr: "Yeni bir sorun ortaya çıktı.", exPastParticiple: "No such difficulties have arisen.", exPastParticipleTr: "Böyle zorluklar ortaya çıkmadı." },
             { infinitive: "awake", pastSimple: "awoke", pastParticiple: "awoken", turkish: "uyanmak, uyandırmak", exInfinitive: "I need to awake early.", exInfinitiveTr: "Erken uyanmam lazım.", exPastSimple: "He awoke to a strange noise.", exPastSimpleTr: "Garip bir sese uyandı.", exPastParticiple: "She was awoken by the phone.", exPastParticipleTr: "Telefonla uyandırıldı." },
             { infinitive: "bear", pastSimple: "bore", pastParticiple: "born/borne", turkish: "taşımak, katlanmak, doğurmak", exInfinitive: "I can't bear this pain.", exInfinitiveTr: "Bu acıya katlanamıyorum.", exPastSimple: "She bore three children.", exPastSimpleTr: "Üç çocuk doğurdu.", exPastParticiple: "He has borne this burden for years.", exPastParticipleTr: "Bu yükü yıllardır taşıyor." },
@@ -511,29 +361,36 @@
             { infinitive: "behold", pastSimple: "beheld", pastParticiple: "beheld", turkish: "görmek, seyretmek", exInfinitive: "Behold, the king arrives!", exInfinitiveTr: "Bakın, kral geliyor!", exPastSimple: "We beheld a beautiful sunset.", exPastSimpleTr: "Güzel bir gün batımı seyrettik.", exPastParticiple: "It was a sight to be beheld.", exPastParticipleTr: "Görülmeye değer bir manzaraydı." }
         ];
 
-        // Global State for Tab Switching
         function switchTab(tabId) {
             const views = document.querySelectorAll('.scroll-container');
             const navItems = document.querySelectorAll('.nav-item');
-            
             views.forEach(v => v.classList.add('hidden'));
             navItems.forEach(n => n.classList.remove('active'));
-            
-            const activeView = document.getElementById('view-' + tabId);
-            activeView.classList.remove('hidden');
-            
-            // Find the button that called this and make it active
-            // Or find by index if called programmatically
+            document.getElementById('view-' + tabId).classList.remove('hidden');
             const index = tabId === 'learn' ? 0 : 1;
             navItems[index].classList.add('active');
+        }
+
+        function resetApp() {
+            if(confirm('Are you sure you want to reset ALL progress? This cannot be undone.')) {
+                localStorage.clear();
+                location.reload();
+            }
         }
 
         // =========================================
         // LOGIC: FLASHCARDS (LEARN MODE)
         // =========================================
         (function() {
-            let activeVerbs = [...irregularVerbs];
-            let learnedVerbs = [];
+            let storedLearned = [];
+            try {
+                storedLearned = JSON.parse(localStorage.getItem('verbs_learned')) || [];
+            } catch(e) { console.log("Storage Error", e); }
+
+            const learnedInfinitives = new Set(storedLearned.map(v => v.infinitive));
+            let activeVerbs = irregularVerbs.filter(v => !learnedInfinitives.has(v.infinitive));
+            
+            let learnedVerbs = storedLearned;
             let currentVerbIndex = 0;
 
             const card = document.getElementById('fc-card');
@@ -547,7 +404,6 @@
             const progressText = document.getElementById('progressText');
             const learnedList = document.getElementById('fc-learnedList');
 
-            // Elements to update
             const elements = {
                 inf: document.getElementById('fc-verbInfinitive'),
                 tr: document.getElementById('fc-verbTurkish'),
@@ -558,11 +414,13 @@
                 exPastTr: document.getElementById('fc-exPastSimpleTr'),
                 part: document.getElementById('fc-verbPastParticiple'),
                 exPart: document.getElementById('fc-exPastParticiple'),
-                exPartTr: document.getElementById('fc-exPastParticipleTr'),
-                labels: document.querySelectorAll('#fc-cardFront p, #fc-exampleInfinitiveContainer')
+                exPartTr: document.getElementById('fc-exPastParticipleTr')
             };
 
-            // Shuffle helper
+            function saveLearned() {
+                localStorage.setItem('verbs_learned', JSON.stringify(learnedVerbs));
+            }
+
             function shuffle(array) {
                 for (let i = array.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
@@ -574,14 +432,28 @@
                 if (activeVerbs.length === 0) return;
                 const verb = activeVerbs[index];
                 
-                elements.inf.textContent = verb.infinitive;
+                // Helper for audio button
+                const speakerIcon = `<span class="speaker-icon">🔊</span>`;
+
+                // Front
+                elements.inf.innerHTML = `<span>${verb.infinitive}</span>${speakerIcon}`;
+                elements.inf.onclick = (e) => { e.stopPropagation(); speak(verb.infinitive); };
+                
                 elements.tr.textContent = verb.turkish;
                 elements.exInf.textContent = verb.exInfinitive;
                 elements.exInfTr.textContent = verb.exInfinitiveTr;
-                elements.past.textContent = verb.pastSimple;
+                
+                // Back - Past Simple
+                elements.past.innerHTML = `<span>${verb.pastSimple}</span>${speakerIcon}`;
+                elements.past.onclick = (e) => { e.stopPropagation(); speak(verb.pastSimple); };
+                
                 elements.exPast.textContent = verb.exPastSimple;
                 elements.exPastTr.textContent = verb.exPastSimpleTr;
-                elements.part.textContent = verb.pastParticiple;
+                
+                // Back - Past Participle
+                elements.part.innerHTML = `<span>${verb.pastParticiple}</span>${speakerIcon}`;
+                elements.part.onclick = (e) => { e.stopPropagation(); speak(verb.pastParticiple); };
+
                 elements.exPart.textContent = verb.exPastParticiple;
                 elements.exPartTr.textContent = verb.exPastParticipleTr;
                 
@@ -591,7 +463,6 @@
             function updateDashboard() {
                 progressText.textContent = `${activeVerbs.length} Remaining`;
                 
-                // Render learned list
                 learnedList.innerHTML = '';
                 if (learnedVerbs.length === 0) {
                     learnedList.innerHTML = '<li class="text-gray-400 text-center italic text-xs p-2">No learned words yet.</li>';
@@ -609,12 +480,11 @@
                 }
 
                 if (activeVerbs.length === 0) {
-                    // Empty State
                     elements.inf.textContent = "All Done! 🎉";
+                    elements.inf.onclick = null; // Remove click handler
                     elements.tr.textContent = "Great job!";
                     elements.exInf.textContent = "";
                     elements.exInfTr.textContent = "";
-                    // Hide secondary elements
                     document.getElementById('fc-exampleInfinitiveContainer').classList.add('opacity-0');
                     document.getElementById('fc-labelInfinitive').classList.add('opacity-0');
                     controlsContainer.classList.add('opacity-50', 'pointer-events-none');
@@ -622,7 +492,6 @@
                     learnedButtonBack.classList.add('hidden');
                     cardContainer.style.pointerEvents = 'none';
                 } else {
-                    // Active State
                     if (currentVerbIndex >= activeVerbs.length) currentVerbIndex = 0;
                     loadVerb(currentVerbIndex);
                     
@@ -633,7 +502,6 @@
                     learnedButtonBack.classList.remove('hidden');
                     cardContainer.style.pointerEvents = 'auto';
 
-                    // Nav buttons state
                     const hasNav = activeVerbs.length > 1;
                     prevButton.disabled = !hasNav;
                     randomButton.disabled = !hasNav;
@@ -641,9 +509,9 @@
                 }
             }
 
-            // Event Handlers
             cardContainer.addEventListener('click', (e) => {
-                if(e.target.closest('button')) return;
+                // Don't flip if clicking a button or an audio-word
+                if(e.target.closest('button') || e.target.closest('.audio-word')) return;
                 card.classList.toggle('is-flipped');
             });
 
@@ -674,6 +542,7 @@
                 if (activeVerbs.length === 0) return;
                 const [learned] = activeVerbs.splice(currentVerbIndex, 1);
                 learnedVerbs.push(learned);
+                saveLearned();
                 updateDashboard();
             }
             
@@ -685,11 +554,11 @@
                 const idx = parseInt(e.target.dataset.index, 10);
                 const [restored] = learnedVerbs.splice(idx, 1);
                 activeVerbs.push(restored);
+                saveLearned();
                 updateDashboard();
             });
 
-            // Init
-            shuffle(activeVerbs);
+            if(activeVerbs.length > 0) shuffle(activeVerbs);
             updateDashboard();
         })();
 
@@ -697,12 +566,12 @@
         // LOGIC: PRACTICE (QUIZ MODE)
         // =========================================
         (function() {
-            let quizVerbs = []; // Will be a copy of irregularVerbs
+            let quizVerbs = [...irregularVerbs];
             let quizIndex = 0;
-            let score = 0;
+            
+            let score = parseInt(localStorage.getItem('quiz_score') || '0');
             let hintUsed = false;
 
-            // Quiz Elements
             const els = {
                 inf: document.getElementById('qz-infinitive'),
                 simple: document.getElementById('qz-simple'),
@@ -712,8 +581,15 @@
                 hintBtn: document.getElementById('qz-hint-btn'),
                 nextBtn: document.getElementById('qz-next-btn'),
                 progress: document.getElementById('qz-progress'),
-                score: document.getElementById('qz-score')
+                score: document.getElementById('qz-score'),
+                resetBtn: document.getElementById('qz-reset-btn')
             };
+
+            els.score.textContent = `Score: ${score}`;
+
+            function saveScore() {
+                localStorage.setItem('quiz_score', score);
+            }
 
             function shuffle(array) {
                 for (let i = array.length - 1; i > 0; i--) {
@@ -726,32 +602,28 @@
                 if (quizIndex >= quizVerbs.length) {
                     quizIndex = 0;
                     shuffle(quizVerbs);
-                    alert("Quiz loop complete! Starting over.");
                 }
 
                 const verb = quizVerbs[quizIndex];
                 els.inf.textContent = verb.infinitive;
+                
+                // Add click to speak for quiz
+                els.inf.onclick = () => speak(verb.infinitive);
+                
                 els.progress.textContent = `${quizIndex + 1} / ${quizVerbs.length}`;
                 
-                // Reset
                 hintUsed = false;
                 els.simple.value = '';
                 els.part.value = '';
                 
-                // Remove classes
                 els.simple.classList.remove('correct-ring', 'incorrect-ring');
                 els.part.classList.remove('correct-ring', 'incorrect-ring');
-                
-                // Enable inputs
                 els.simple.disabled = false;
                 els.part.disabled = false;
-                
                 els.feedback.innerHTML = '';
                 
-                // Reset Buttons
                 els.checkBtn.disabled = false;
                 els.checkBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                
                 els.hintBtn.disabled = false;
                 els.hintBtn.classList.remove('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
                 els.hintBtn.classList.add('bg-yellow-400', 'text-yellow-900', 'hover:bg-yellow-500');
@@ -767,25 +639,20 @@
 
             function checkAnswer() {
                 const verb = quizVerbs[quizIndex];
-                
-                // Handle multiple answers (was/were, gotten/got)
                 const simpleCorrect = verb.pastSimple.split('/').some(ans => normalize(ans) === normalize(els.simple.value));
                 const partCorrect = verb.pastParticiple.split('/').some(ans => normalize(ans) === normalize(els.part.value));
 
-                // UI Feedback
                 els.simple.classList.toggle('correct-ring', simpleCorrect);
                 els.simple.classList.toggle('incorrect-ring', !simpleCorrect);
-                
                 els.part.classList.toggle('correct-ring', partCorrect);
                 els.part.classList.toggle('incorrect-ring', !partCorrect);
 
                 if (simpleCorrect && partCorrect) {
-                    // Success
                     if (!hintUsed) score += 10;
                     els.score.textContent = `Score: ${score}`;
+                    saveScore();
+
                     els.feedback.innerHTML = `<span class="text-green-600 font-bold text-lg">Correct! ${hintUsed ? '' : '+10'}</span>`;
-                    
-                    // Disable inputs
                     els.simple.disabled = true;
                     els.part.disabled = true;
                     els.checkBtn.disabled = true;
@@ -794,14 +661,11 @@
                     els.hintBtn.classList.add('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
                     els.hintBtn.classList.remove('bg-yellow-400', 'text-yellow-900');
 
-                    // Enable Next
                     els.nextBtn.disabled = false;
                     els.nextBtn.classList.remove('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
                     els.nextBtn.classList.add('bg-blue-600', 'text-white', 'hover:bg-blue-700');
                     els.nextBtn.focus();
-
                 } else {
-                    // Failure
                     let msg = '';
                     if (!simpleCorrect) msg += `Past: <span class="font-bold text-red-600">${verb.pastSimple}</span><br>`;
                     if (!partCorrect) msg += `Participle: <span class="font-bold text-red-600">${verb.pastParticiple}</span>`;
@@ -812,43 +676,44 @@
             function showHint() {
                 hintUsed = true;
                 const verb = quizVerbs[quizIndex];
-                // Fill Simple Past
                 els.simple.value = verb.pastSimple.split('/')[0];
                 els.simple.classList.add('correct-ring');
                 els.simple.classList.remove('incorrect-ring');
-                // Focus Participle
                 els.part.focus();
                 
                 score = Math.max(0, score - 5);
                 els.score.textContent = `Score: ${score}`;
+                saveScore();
                 
                 els.hintBtn.disabled = true;
                 els.hintBtn.classList.add('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
                 els.hintBtn.classList.remove('bg-yellow-400', 'text-yellow-900');
             }
 
-            // Listeners
+            els.resetBtn.addEventListener('click', () => {
+                if(confirm('Reset quiz score and start over? (Flashcards will be kept)')) {
+                    score = 0;
+                    quizIndex = 0;
+                    localStorage.setItem('quiz_score', '0');
+                    els.score.textContent = `Score: 0`;
+                    
+                    shuffle(quizVerbs);
+                    loadQuizVerb();
+                }
+            });
+
             els.checkBtn.addEventListener('click', checkAnswer);
             els.hintBtn.addEventListener('click', showHint);
             els.nextBtn.addEventListener('click', () => {
                 quizIndex++;
                 loadQuizVerb();
             });
+            els.simple.addEventListener('keypress', (e) => { if(e.key === 'Enter') els.part.focus(); });
+            els.part.addEventListener('keypress', (e) => { if(e.key === 'Enter') els.checkBtn.click(); });
 
-            els.simple.addEventListener('keypress', (e) => {
-                if(e.key === 'Enter') els.part.focus();
-            });
-            els.part.addEventListener('keypress', (e) => {
-                if(e.key === 'Enter') els.checkBtn.click();
-            });
-
-            // Init
-            quizVerbs = [...irregularVerbs]; // Copy master list
             shuffle(quizVerbs);
             loadQuizVerb();
-
         })();
     </script>
 </body>
 </html>
-
